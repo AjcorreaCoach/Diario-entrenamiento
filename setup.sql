@@ -63,3 +63,11 @@ end $$;
 drop trigger if exists profiles_keep_role on public.profiles;
 create trigger profiles_keep_role before update on public.profiles
   for each row execute function public.keep_role();
+
+-- Cuentas creadas antes de ejecutar este script: crea su perfil (el más antiguo, coach).
+insert into public.profiles (id, email, name, role)
+select u.id, u.email, coalesce(u.raw_user_meta_data->>'name', split_part(u.email,'@',1)),
+       case when row_number() over (order by u.created_at) = 1
+             and not exists (select 1 from public.profiles where role='coach') then 'coach' else 'athlete' end
+from auth.users u
+where not exists (select 1 from public.profiles p where p.id = u.id);
