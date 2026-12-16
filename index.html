@@ -196,6 +196,7 @@ td.n{white-space:nowrap}
    <h2>Exportar y copia de seguridad</h2>
    <p class="sub">El CSV se abre en Excel con una fila por serie. La copia de seguridad guarda todo (sesiones, peso y plan) y se puede volver a importar.</p>
    <div class="row"><button class="btn s" id="csv-dl">Descargar Excel (CSV)</button><button class="btn s" id="csv-cp">Copiar CSV</button><button class="btn s" id="bk-dl">Descargar copia</button><label class="btn s" style="display:inline-flex;align-items:center">Importar copia<input type="file" id="bk-in" accept=".json,application/json" hidden></label></div>
+   <details class="nt" style="margin-top:10px"><summary>Importar pegando el texto de la copia</summary><textarea id="bk-txt" rows="4" placeholder="Pega aquí el texto completo de la copia"></textarea><div class="row" style="margin-top:8px"><button class="btn s" id="bk-paste">Importar texto</button></div></details>
   </div>
  </section>
  <section id="v-plan" hidden>
@@ -499,7 +500,9 @@ async function dl(name,blob){const u=URL.createObjectURL(blob);const a=document.
 $('#csv-cp').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(csv());toast('CSV copiado: pégalo en Excel')}catch(e){toast('No se pudo copiar')}});
 $('#csv-dl').addEventListener('click',()=>dl('offseason_'+today()+'.csv',new Blob(['﻿'+csv()],{type:'text/csv'})));
 $('#bk-dl').addEventListener('click',()=>dl('offseason_copia_'+today()+'.json',new Blob([JSON.stringify({v:2,sessions:S.sessions,body:S.body,days:S.days,labs:S.labs,cfg:S.cfg},null,1)],{type:'application/json'})));
-$('#bk-in').addEventListener('change',async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;let j;try{j=JSON.parse(await f.text())}catch(e){toast('El archivo no es una copia válida');return}
+$('#bk-in').addEventListener('change',async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;let t;try{t=await f.text()}catch(e){toast('No se pudo leer el archivo');return}importText(t)});
+$('#bk-paste').addEventListener('click',()=>{const t=$('#bk-txt').value.trim();if(!t){toast('Pega primero el texto de la copia');return}importText(t)});
+function importText(txt){let j;try{j=JSON.parse(txt)}catch(e){toast('El texto no es una copia válida');return}
  const ss=j&&typeof j.sessions==='object'?j.sessions:{};const bb=j&&typeof j.body==='object'?j.body:{};const n=Object.keys(ss).length;
  ask(`Importar ${n} sesiones y ${Object.keys(bb).length} registros de peso${j.cfg?' y el plan':''}. Las sesiones con la misma fecha y día se sustituyen.`,async()=>{
   for(const id in ss){if(/^[\w\-.]+$/.test(id)&&ss[id]&&ss[id].date)await saveSession(id,ss[id])}
@@ -507,7 +510,7 @@ $('#bk-in').addEventListener('change',async ev=>{const f=ev.target.files[0];ev.t
   for(const id in (j.days||{})){if(/^[\w\-.]+$/.test(id)&&j.days[id]&&j.days[id].date)await saveDay(id,j.days[id])}
   for(const id in (j.labs||{})){if(/^[\w\-.]+$/.test(id)&&j.labs[id]&&j.labs[id].v)await saveLab(id,j.labs[id])}
   if(j.cfg&&Array.isArray(j.cfg.blocks)&&j.cfg.blocks.length)await saveCfg(j.cfg);
-  toast('Copia importada');refresh()},'Importar')});
+  toast('Copia importada');refresh()},'Importar')}
 
 /* ---------- plan (editor) ---------- */
 let ed=null,edB=0,dirty=false;
