@@ -726,7 +726,7 @@ async function pull(first){
   Object.assign(S,n);
   if(cfg&&Array.isArray(cfg.blocks)&&cfg.blocks.length)S.cfg=cfg;else{S.cfg=S.cfg||defCfg(uid===me.id&&profile&&profile.role==='coach');}
   mode='db';after(first);
- }catch(e){toast('No se pudo conectar: trabajas con lo guardado en este dispositivo')}
+ }catch(e){toast('No se pudo conectar ('+String(e&&(e.message||e.code)||e).slice(0,140)+'). Trabajas con lo guardado en este dispositivo.')}
  pulling=false;
 }
 async function switchTo(id){uid=id;try{localStorage.setItem(LS+'_who',id)}catch(e){}lsLoad();if(!S.cfg)S.cfg=defCfg(id===me.id&&profile&&profile.role==='coach');HC={};EX=exIndex();ed=null;dirty=false;dayDraft=null;draft=null;cur.date=today();$('#date').value=cur.date;cur.day=nextDay();loadDraft();renderHeader();renderWho();renderTab();await pull(true)}
