@@ -1,0 +1,16 @@
+# Diario de entrenamiento · AJ Correa Coach
+
+App web instalable (móvil y ordenador) para registrar entreno, dieta, suplementación, terapia, salud y analíticas.
+Coach y atletas: el primer usuario que se registra es el coach; los demás son atletas y solo ven lo suyo.
+
+## Puesta en marcha (una vez)
+1. Supabase > SQL Editor > New query: pega `setup.sql` y pulsa Run.
+2. Supabase > Authentication > URL Configuration: pon como Site URL la dirección de la app (p. ej. https://TUUSUARIO.github.io/diario/).
+3. Rellena `config.js` con la Project URL y la clave anon/publishable (Project Settings > API).
+4. Publica la carpeta en GitHub Pages.
+5. Entra en la app y crea tu cuenta la primera (así quedas como coach).
+6. Para pasar tus datos de la versión de Claude: en esa app, Historial > Descargar copia; en esta, Historial > Importar copia.
+
+## Instalar en el móvil
+- iPhone (Safari): Compartir > Añadir a pantalla de inicio.
+- Android (Chrome): menú > Instalar app.

@@ -1,0 +1,65 @@
+-- Diario de entrenamiento AJ Correa Coach: base de datos
+-- Pega todo esto en Supabase > SQL Editor > New query y pulsa Run. Solo una vez.
+
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  email text,
+  name text,
+  role text not null default 'athlete' check (role in ('coach','athlete')),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.docs (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  col text not null,
+  id text not null,
+  data jsonb not null,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, col, id)
+);
+
+-- El primer usuario que se registra es el coach; los siguientes, atletas.
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, email, name, role)
+  values (new.id, new.email, coalesce(new.raw_user_meta_data->>'name', split_part(new.email,'@',1)),
+          case when exists (select 1 from public.profiles where role = 'coach') then 'athlete' else 'coach' end);
+  return new;
+end $$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+create or replace function public.is_coach() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and role = 'coach');
+$$;
+
+alter table public.profiles enable row level security;
+alter table public.docs enable row level security;
+
+drop policy if exists "perfil propio o coach" on public.profiles;
+create policy "perfil propio o coach" on public.profiles for select
+  using (id = auth.uid() or public.is_coach());
+drop policy if exists "editar nombre propio" on public.profiles;
+create policy "editar nombre propio" on public.profiles for update
+  using (id = auth.uid() or public.is_coach())
+  with check (id = auth.uid() or public.is_coach());
+
+drop policy if exists "datos propios o coach" on public.docs;
+create policy "datos propios o coach" on public.docs for all
+  using (user_id = auth.uid() or public.is_coach())
+  with check (user_id = auth.uid() or public.is_coach());
+
+-- Un atleta no puede ascenderse a coach.
+create or replace function public.keep_role() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.role <> old.role and not public.is_coach() then new.role := old.role; end if;
+  return new;
+end $$;
+drop trigger if exists profiles_keep_role on public.profiles;
+create trigger profiles_keep_role before update on public.profiles
+  for each row execute function public.keep_role();
