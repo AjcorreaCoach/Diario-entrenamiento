@@ -291,7 +291,7 @@ $('#dlg-n').addEventListener('click',()=>$('#dlg').style.display='none');
 
 /* ---------- datos (Supabase, con caché y cola sin conexión) ---------- */
 const defCfg=(full)=>({start:full?'2026-12-14':ds(new Date()),total:20,blocks:[{id:'b1',n:'Bloque 1',w:12,days:clone(DEF_DAYS)}],nutri:full?clone(DEF_NUTRI):{meals:{low:[],high:[],rest:[]},sup:[],steps:{low:10000,high:10000,rest:15000},map:{}},prot:full?clone(DEF_PROT):{items:[],notes:''}});
-const S={sessions:{},body:{},days:{},labs:{},cfg:null};let sb=null,me=null,profile=null,uid=null,athletes=[],mode='local';
+const S={sessions:{},body:{},days:{},labs:{},cfg:null};let sb=null,me=null,profile=null,uid=null,athletes=[],mode='local',lastErr='';
 const LS='ajc_diario';
 const lsKey=()=>LS+'_'+(uid||'x');
 function lsLoad(){S.sessions={};S.body={};S.days={};S.labs={};S.cfg=null;try{const j=JSON.parse(localStorage.getItem(lsKey())||'{}');S.sessions=j.sessions||{};S.body=j.body||{};S.days=j.days||{};S.labs=j.labs||{};S.cfg=j.cfg||null}catch(e){}}
@@ -483,7 +483,7 @@ $('#wk-days').addEventListener('click',ev=>{const b=ev.target.closest('[data-d]'
 /* ---------- historial y copias ---------- */
 function renderHist(){
  const l=sessList().reverse();
- $('#st-note').innerHTML=(mode==='db'?'Sincronizado con tu cuenta: lo ves igual en el móvil y en el ordenador.':'Sin conexión: trabajando con lo guardado en este dispositivo.')+(me?` <button class="btn s" id="logout" style="margin-inline-start:8px">Cerrar sesión (${esc(me.email)})</button>`:'');
+ $('#st-note').innerHTML=(mode==='db'?'Sincronizado con tu cuenta: lo ves igual en el móvil y en el ordenador.':'Sin conexión: trabajando con lo guardado en este dispositivo.'+(lastErr?' Motivo: '+esc(lastErr):''))+(me?` <button class="btn s" id="logout" style="margin-inline-start:8px">Cerrar sesión (${esc(me.email)})</button>`:'');
  $('#hist').innerHTML=l.length?l.map(s=>{let n=0,v=0;for(const id in s.ex||{}){const st=exSets(s,id);n+=st.length;v+=vol(st)}const k=s.date+'_'+s.day;return `<div class="hist"><div><b>${esc(dayName(s))}</b> · S${weekOf(s.date)} · ${pd(s.date).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}<br><span class="tag">${n} series · ${f0(v)} kg${s.bw?' · '+f1(s.bw)+' kg peso':''}${s.notes?' · '+esc(s.notes.slice(0,80)):''}</span></div><div class="row"><button class="btn s" data-ed="${esc(k)}">Editar</button><button class="btn d" data-del="${esc(k)}">Borrar</button></div></div>`}).join(''):'<p class="empty">Todavía no hay sesiones. Empieza en Registrar.</p>';
 }
 $('#hist').addEventListener('click',ev=>{
@@ -728,8 +728,8 @@ async function pull(first){
   const n={sessions:{},body:{},days:{},labs:{}};let cfg=null;for(const r of all){if(r.col==='config'&&r.id==='main')cfg=r.data;else if(n[r.col])n[r.col][r.id]=r.data}
   Object.assign(S,n);
   if(cfg&&Array.isArray(cfg.blocks)&&cfg.blocks.length)S.cfg=cfg;else{S.cfg=S.cfg||defCfg(uid===me.id&&profile&&profile.role==='coach');}
-  mode='db';after(first);
- }catch(e){toast('No se pudo conectar ('+String(e&&(e.message||e.code)||e).slice(0,140)+'). Trabajas con lo guardado en este dispositivo.')}
+  mode='db';lastErr='';after(first);
+ }catch(e){lastErr=String(e&&(e.message||e.code)||e).slice(0,200)+(e&&e.code?' ['+e.code+']':'');toast('No se pudo conectar ('+lastErr+'). Trabajas con lo guardado en este dispositivo.');if(tab==='hist')renderTab()}
  pulling=false;
 }
 async function switchTo(id){uid=id;try{localStorage.setItem(LS+'_who',id)}catch(e){}lsLoad();if(!S.cfg)S.cfg=defCfg(id===me.id&&profile&&profile.role==='coach');HC={};EX=exIndex();ed=null;dirty=false;dayDraft=null;draft=null;cur.date=today();$('#date').value=cur.date;cur.day=nextDay();loadDraft();renderHeader();renderWho();renderTab();await pull(true)}
@@ -746,7 +746,7 @@ let started=false;
 async function start(user){try{await start2(user)}catch(e){toast('Error al iniciar: '+String(e&&(e.message||e)).slice(0,160));console.error(e)}}
 async function start2(user){
  if(started)return;started=true;me=user;$('#auth').hidden=true;$('#app').hidden=false;
- let p=null;for(let i=0;i<3&&!p;i++){const{data,error}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();if(error)toast('Perfil: '+error.message);p=data;if(!p)await new Promise(r=>setTimeout(r,700))}
+ let p=null;for(let i=0;i<3&&!p;i++){const{data,error}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();if(error){lastErr='Perfil: '+error.message+(error.code?' ['+error.code+']':'');toast(lastErr)}p=data;if(!p)await new Promise(r=>setTimeout(r,700))}
  profile=p||{id:user.id,name:user.email,role:'athlete'};
  await loadAthletes();
  const last=localStorage.getItem(LS+'_who');await switchTo(profile.role==='coach'&&last&&athletes.some(a=>a.id===last)?last:user.id);
