@@ -115,6 +115,7 @@ td.n{white-space:nowrap}
 .mg3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.mg3 div{background:#ffffff0f;border:1px solid #ffffff14;border-radius:10px;padding:8px 10px}.mg3 b{font:700 20px Outfit;display:block}.mg3 span{font-size:12px;opacity:.8;display:flex;align-items:center;gap:5px}.mg3 span i,.mlg i{width:9px;height:9px;border-radius:50%;display:inline-block}
 .meat{margin-top:12px;font-size:13px;opacity:.9}.meat .t{height:6px;background:#ffffff22;border-radius:3px;margin-top:5px;overflow:hidden}.meat .t i{display:block;height:100%;background:linear-gradient(90deg,#8b5cf6,#c4b5fd);border-radius:3px}
 .mch{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.mch span{font:600 12px Inter;background:var(--field);border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--ink)}.mch span.k{background:linear-gradient(135deg,#8b5cf6,#5b3bb8);color:#fff;border-color:transparent}.mch span i{width:7px;height:7px;border-radius:50%;display:inline-block;margin-inline-end:4px;vertical-align:1px}
+.al{border-inline-start:4px solid;border-radius:10px;padding:8px 12px;margin-top:8px;font-size:14px}.al b{display:block;font:700 15px Outfit}.al span{color:var(--ink);opacity:.85}
 .mwarn{font-size:12px;color:var(--ord);margin-top:4px}
 .calc textarea{width:100%}.calc .res{margin-top:8px}
 .dirty{color:var(--ord);font-weight:600;font-size:14px}
@@ -609,6 +610,37 @@ let showT=false;try{showT=localStorage.getItem(LS+'_t')==='1'}catch(e){}
 const LABS=[['hto','Hematocrito','%',40,55],['hb','Hemoglobina','g/dL',13,17.5],['hem','Hematíes','mill/µL',4.2,5.8],['vcm','VCM','fL',80,101],['plaq','Plaquetas','mil/µL',130,450],['vpm','VPM','fL',6,11],['leu','Leucocitos','/µL',4200,11500],['linf','Linfocitos','%',20,45],['neu','Neutrófilos','%',45,75],['hba1c','HbA1c','%',4.3,6.1],['glu','Glucosa','mg/dL',74,106],['urea','Urea','mg/dL',19,49],['crea','Creatinina','mg/dL',0.7,1.3],['col','Colesterol total','mg/dL',null,200],['ldl','LDL','mg/dL',null,116],['hdl','HDL','mg/dL',40,null],['tg','Triglicéridos','mg/dL',null,150],['apob','ApoB','mg/dL',46,174],['na','Sodio','mEq/L',136,145],['k','Potasio','mEq/L',3.5,5.1],['vitd','Vitamina D','ng/mL',30,100],['bili','Bilirrubina total','mg/dL',0.3,1.2],['ast','AST (GOT)','U/L',null,34],['alt','ALT (GPT)','U/L',10,49],['ggt','GGT','U/L',null,null],['cort','Cortisol','µg/dL',5.7,22.45],['e2','Estradiol','pg/mL',null,39.8],['prl','Prolactina','ng/mL',2.1,17.7],['testo','Testosterona total','ng/dL',null,null],['psa','PSA','ng/mL',null,null],['t3t','T3 total','ng/mL',0.6,1.81],['t4l','T4 libre','ng/dL',0.89,1.76],['tsh','TSH','µUI/mL',0.55,4.78],['igf1','IGF-1','ng/mL',null,null]];
 const f2=v=>v.toLocaleString('es-ES',{maximumFractionDigits:2});
 const outR=(k,v)=>{const L=LABS.find(x=>x[0]===k);if(!L||v==null)return 0;if(L[3]!=null&&v<L[3])return -1;if(L[4]!=null&&v>L[4])return 1;return 0};
+
+/* avisos de salud */
+const AL={r:['var(--down)','#f8717126'],y:['light-dark(#8a6d00,#facc15)','#facc1526'],g:['var(--up)','#4ade8022'],b:['var(--ord)','#a78bfa26']};
+const alrt=(c,t,m)=>`<div class="al" style="border-color:${AL[c][0]};background:${AL[c][1]}"><b style="color:${AL[c][0]}">${t}</b>${m?`<span>${m}</span>`:''}</div>`;
+function gluOne(v,ay){if(v==null)return null;if(v<54)return['r','Hipoglucemia grave ('+v+')','Toma 15-20 g de glucosa rápida ya y vuelve a medir en 15 min. Si no sube o te encuentras mal, pide ayuda.'];
+ if(v<70)return['r','Hipoglucemia ('+v+')','Toma glucosa rápida (geles) y vuelve a medir en 15 min.'];
+ if(ay&&v>=126)return['r','Alta ('+v+')','126 o más en ayunas. Si se repite, coméntalo con tu médico.'];
+ if(ay&&v>=100)return['y','Algo elevada ('+v+')','Entre 100 y 125. Vigila la tendencia.'];
+ if(v>=250)return['r','Glucosa muy alta ('+v+')','Vuelve a medir. Si sigue así, contacta con tu médico.'];
+ if(v>=180)return['y','Glucosa alta ('+v+')','Por encima de 180.'];return null}
+function gluAlerts(D){const g=D.g||{};const L={ay:'Ayunas',pre:'Pre entreno',p1:'Pre comida post',p2:'Pre 2ª post',ot:'Otra'};const out=[];let any=false;
+ for(const k in L){const v=num(g[k]);if(v!=null)any=true;const r=gluOne(v,k==='ay');if(r)out.push(alrt(r[0],L[k]+': '+r[1],r[2]))}
+ return out.join('')||(any?alrt('g','Glucemias en rango',''):'')}
+function taStatus(sy,di){if(sy==null&&di==null)return null;sy=sy??0;di=di??0;
+ if(sy>=180||di>=120)return['r','Muy alta: '+sy+'/'+di,'Repite la medida en 5 minutos en reposo. Si sigue así o tienes dolor de cabeza fuerte, dolor en el pecho o visión borrosa, acude a urgencias.'];
+ if(sy>=140||di>=90)return['r','Alta: '+sy+'/'+di,'140/90 o más. Vigílala a diario y coméntalo con tu médico si se repite.'];
+ if(sy>=130||di>=80)return['y','Algo elevada: '+sy+'/'+di,'Por encima de lo ideal (menos de 130/80). Revisa sal, estimulantes y descanso.'];
+ if((sy&&sy<90)||(di&&di<60))return['b','Baja: '+sy+'/'+di,'Por debajo de 90/60. Si te mareas, siéntate, hidrátate y vuelve a medir.'];
+ return['g','Normal: '+sy+'/'+di,'']}
+function taAlerts(D){const ta=D.ta||{};const r=taStatus(num(ta.s),num(ta.d));const fc=num(ta.fc);let h=r?alrt(...r):'';
+ if(fc!=null){if(fc>100)h+=alrt('y','Pulso alto en reposo ('+fc+' lpm)','Más de 100. Vuelve a medir tras unos minutos sentado.');else if(fc<45)h+=alrt('b','Pulso bajo ('+fc+' lpm)','Menos de 45. Si notas mareo o cansancio, coméntalo con tu médico.')}
+ return h}
+const insPlan=()=>{const it=prot().items.find(x=>/insulina/i.test(x[0]));return it?it[0]+': '+it[1]+(it[2]&&it[2]!=='todos'?' (días '+it[2]+')':''):''};
+function insAlerts(x){const ga=num(x.ga),gd=num(x.gd),u=num(x.u);const out=[];
+ const pl=prot().items.find(y=>/insulina/i.test(y[0]));const pu=pl?num((pl[1].match(/[\d.,]+/)||[])[0]):null;
+ if(ga!=null&&ga<70)out.push(alrt('r','Glucosa antes '+ga,'Estás en hipoglucemia antes de pincharte. Sube la glucosa primero.'));
+ else if(ga!=null&&ga<90&&x.t!=='Lenta')out.push(alrt('y','Glucosa antes '+ga,'Por debajo de 90 con insulina rápida: ten los carbos y los geles a mano.'));
+ if(gd!=null){const r=gluOne(gd,false);out.push(r?alrt(r[0],'Después: '+r[1],r[2]):alrt('g','Después: '+gd+' en rango',''))}
+ if(u!=null&&pu!=null&&u>pu&&x.t!=='Lenta')out.push(alrt('y',u+' UI','Más unidades que tu pauta ('+pu+' UI).'));
+ if(x.t!=='Lenta'&&u!=null&&num(x.c)==null)out.push(alrt('b','Apunta los carbos','Anota los gramos de carbohidratos que tomas con la dosis.'));
+ return out.join('')}
 let dd={date:today()};let dayDraft=null;let calcTxt='';
 function calcOut(){const ls=calcTxt.split('\n').map(x=>x.trim()).filter(Boolean);if(!ls.length)return '';const m=macros(ls);return macChips(m)+(m.miss.length?`<div class="mwarn">No reconozco: ${esc(m.miss.join(', '))}. Añádelos en Plan → Alimentos.</div>`:'')}
 const sessOn=date=>sessList().filter(s=>s.date===date);
@@ -625,7 +657,7 @@ function dayModel(date,type){
 }
 function loadDay(){
  const ex=S.days[dd.date];dayDraft=ex?clone(ex):{date:dd.date,type:suggestType(dd.date),done:[]};
- if(!dayDraft.done)dayDraft.done=[];if(!dayDraft.g)dayDraft.g={};if(!dayDraft.ta)dayDraft.ta={};if(!dayDraft.med)dayDraft.med={};
+ if(!dayDraft.done)dayDraft.done=[];if(!dayDraft.g)dayDraft.g={};if(!dayDraft.ta)dayDraft.ta={};if(!dayDraft.med)dayDraft.med={};if(!dayDraft.ins)dayDraft.ins=[];
  if(dayDraft.bw==null&&S.body[dd.date])dayDraft.bw=S.body[dd.date].kg;
 }
 const fld=(k,l,v,ph='',w='7em',im='decimal')=>`<label class="f">${l}<input data-f="${k}" inputmode="${im}" value="${esc(v??'')}" placeholder="${esc(ph)}" style="width:${w}"></label>`;
@@ -633,7 +665,6 @@ function renderDay(){
  if(!dayDraft||dayDraft.date!==dd.date)loadDay();const D=dayDraft;const N=nutri();const ss=sessOn(dd.date);
  const secs=dayModel(dd.date,D.type);
  const g=D.g,ta=D.ta;const glo=v=>num(v)!=null&&num(v)<70;
- const taHi=num(ta.s)>=140||num(ta.d)>=90;
  $('#v-day').innerHTML=`<div class="row"><label class="f">Fecha<input type="date" id="d-date" value="${dd.date}"></label>
  ${fld('bw','Peso (kg)',D.bw,'opcional','7em')}${fld('steps','Pasos',D.steps,'≥ '+f0(N.steps[D.type]||10000),'8em','numeric')}${fld('sleep','Sueño (h)',D.sleep,'','6em')}</div>
  <p class="sub" style="margin-top:8px">${ss.length?'Entreno: '+ss.map(s=>esc(dayName(s))).join(', '):'Sin entreno registrado este día'} · Semana ${weekOf(dd.date)}</p>
@@ -645,11 +676,21 @@ function renderDay(){
   ${s.k==='meal'?`<details class="nt calc"><summary>Calculadora de alimentos</summary><p class="sub" style="margin-top:6px">Escribe un alimento por línea con su cantidad, por ejemplo "150 gr pollo" o "2 huevos". Pesos en crudo.</p><textarea id="calc-in" rows="4" placeholder="150 gr pollo&#10;100 gr arroz&#10;2 huevos">${esc(calcTxt)}</textarea><div class="res" id="calc-out">${calcOut()}</div></details>`:''}
   ${s.k==='meal'?`<label class="f" style="margin-top:8px">Cambios o extras fuera de dieta<input data-f="off" value="${esc(D.off??'')}" placeholder="p. ej. cambié el arroz por patata"></label>`:''}
   ${s.k==='prot'&&prot().notes?`<details class="nt"><summary>Notas del protocolo</summary><p>${esc(prot().notes)}</p></details>`:''}</div>`}).join('')}
- <div class="card"><h2>Glucemias y tensión</h2><p class="sub">Glucosa en mg/dL. En días High: ayunas, antes de entrenar, antes de la comida post y antes de la 2ª comida post.</p>
-  <div class="row">${fld('g.ay','Ayunas',g.ay,'mg/dL')}${fld('g.pre','Pre entreno',g.pre,'mg/dL')}${fld('g.p1','Pre comida post',g.p1,'mg/dL')}${fld('g.p2','Pre 2ª post',g.p2,'mg/dL')}</div>
-  ${['ay','pre','p1','p2'].some(k=>glo(g[k]))?'<p class="hint" style="color:var(--down)">Glucosa por debajo de 70 mg/dL: hipoglucemia. Toma glucosa rápida (geles) y vuelve a medir.</p>':''}
-  <div class="row" style="margin-top:8px">${fld('ta.s','Tensión sistólica',ta.s,'mmHg')}${fld('ta.d','Diastólica',ta.d,'mmHg')}${fld('ta.fc','Pulso',ta.fc,'lpm','6em','numeric')}</div>
-  ${taHi?'<p class="hint" style="color:var(--down)">Tensión de 140/90 o más. Vigílala y coméntalo con tu médico si se repite.</p>':''}</div>
+ <div class="card"><h2>Glucemias</h2><p class="sub">Glucosa en mg/dL. En días High: ayunas, antes de entrenar, antes de la comida post y antes de la 2ª comida post.</p>
+  <div class="row">${fld('g.ay','Ayunas',g.ay,'mg/dL')}${fld('g.pre','Pre entreno',g.pre,'mg/dL')}${fld('g.p1','Pre comida post',g.p1,'mg/dL')}${fld('g.p2','Pre 2ª post',g.p2,'mg/dL')}${fld('g.ot','Otra',g.ot,'mg/dL')}</div>
+  <div id="al-g">${gluAlerts(D)}</div></div>
+ <div class="card"><h2>Tensión arterial</h2><p class="sub">Mídela sentado, tras 5 minutos de reposo, con el brazo a la altura del corazón.</p>
+  <div class="row">${fld('ta.s','Sistólica (alta)',ta.s,'mmHg')}${fld('ta.d','Diastólica (baja)',ta.d,'mmHg')}${fld('ta.fc','Pulso',ta.fc,'lpm','6em','numeric')}</div>
+  <div id="al-ta">${taAlerts(D)}</div></div>
+ ${showT?`<div class="card"><div class="exh"><h2>Control de insulina</h2><button class="btn s" id="ins-add">Añadir dosis</button></div><p class="sub">Sección privada. ${insPlan()?'Pauta: '+esc(insPlan()):''}</p>
+  ${(D.ins||[]).map((x,i)=>`<div class="pe"><div class="pg">
+   <label class="f">Hora<input type="time" data-ins="${i}.h" value="${esc(x.h||'')}"></label>
+   <label class="f">Tipo<select data-ins="${i}.t">${['Rápida','Lenta'].map(t=>`<option${x.t===t?' selected':''}>${t}</option>`).join('')}</select></label>
+   <label class="f">Unidades (UI)<input inputmode="decimal" data-ins="${i}.u" value="${esc(x.u||'')}"></label>
+   <label class="f">Glucosa antes<input inputmode="numeric" data-ins="${i}.ga" value="${esc(x.ga||'')}" placeholder="mg/dL"></label>
+   <label class="f">Glucosa 30-60 min después<input inputmode="numeric" data-ins="${i}.gd" value="${esc(x.gd||'')}" placeholder="mg/dL"></label>
+   <label class="f">Carbos tomados (g)<input inputmode="numeric" data-ins="${i}.c" value="${esc(x.c||'')}"></label></div>
+   <div class="row" style="margin-top:6px;justify-content:space-between"><span id="al-ins-${i}">${insAlerts(x)}</span><button class="btn d" data-insdel="${i}">Quitar</button></div></div>`).join('')||'<p class="empty">Sin dosis registradas este día.</p>'}</div>`:''}
  <div class="card"><h2>Sensaciones y medidas</h2>
   <div class="row">${fld('en','Energía 1-5',D.en,'','6em','numeric')}${fld('hu','Hambre 1-5',D.hu,'','6em','numeric')}${fld('di','Digestión 1-5',D.di,'','6em','numeric')}${fld('pu','Pump 1-5',D.pu,'','6em','numeric')}</div>
   <p class="sub" style="margin-top:10px">Medidas (una vez por semana, en ayunas)</p>
@@ -668,6 +709,8 @@ function renderLabs(){
 }
 $('#v-day').addEventListener('click',async ev=>{
  const t=ev.target.closest('[data-type]');if(t){dayDraft._t=1;dayDraft.type=t.dataset.type;dayDraft.done=dayDraft.done.filter(id=>!id.startsWith('meal:')&&!id.startsWith('prot:'));renderDay();return}
+ if(ev.target.id==='ins-add'){dayDraft._t=1;const pl=prot().items.find(y=>/insulina/i.test(y[0]));dayDraft.ins.push({h:new Date().toTimeString().slice(0,5),t:'Rápida',u:pl?String(num((pl[1].match(/[\d.,]+/)||[])[0])??''):''});renderDay();return}
+ const idl=ev.target.dataset.insdel;if(idl!=null){dayDraft._t=1;dayDraft.ins.splice(+idl,1);renderDay();return}
  if(ev.target.id==='lab-new'){const l=S.labs[dd.date]||{v:{}};$('#lab-form').innerHTML=`<div class="pg">${LABS.map(([k,n,u])=>`<label class="f">${n} (${u})<input inputmode="decimal" data-lab="${k}" value="${esc(l.v[k]??'')}"></label>`).join('')}</div><label class="f" style="margin-top:8px">Notas<input data-lab="_n" value="${esc(l.n??'')}"></label><div class="row" style="margin-top:8px"><button class="btn" id="lab-save">Guardar analítica</button></div>`;return}
  if(ev.target.id==='lab-save'){const v={};let n='';document.querySelectorAll('[data-lab]').forEach(i=>{if(i.dataset.lab==='_n')n=i.value.trim();else{const x=num(i.value);if(x!=null)v[i.dataset.lab]=x}});if(!Object.keys(v).length){toast('Rellena al menos un valor');return}
   await saveLab(dd.date,{date:dd.date,v,n});$('#lab-form').innerHTML='';toast('Analítica guardada');renderLabs();return}
@@ -679,11 +722,12 @@ $('#v-day').addEventListener('click',async ev=>{
 $('#v-day').addEventListener('change',ev=>{
  const t=ev.target;
  if(t.id==='d-date'){dd.date=t.value||today();dayDraft=null;renderDay();return}
+ if(t.dataset.ins){const[i,k]=t.dataset.ins.split('.');dayDraft._t=1;dayDraft.ins[+i][k]=t.value;const el=$('#al-ins-'+i);if(el)el.innerHTML=insAlerts(dayDraft.ins[+i]);return}
  if(t.id==='t-show'){showT=t.checked;try{localStorage.setItem(LS+'_t',showT?'1':'0')}catch(e){}renderDay();return}
  if(t.dataset.ck){dayDraft._t=1;const id=t.dataset.ck;dayDraft.done=dayDraft.done.filter(x=>x!==id);if(t.checked)dayDraft.done.push(id);
   const card=t.closest('.card');const all=card.querySelectorAll('[data-ck]');card.querySelector('.pres').textContent=`${[...all].filter(x=>x.checked).length}/${all.length}`;if(id.startsWith('meal:')){const ms=dayModel(dd.date,dayDraft.type)[0].items;const mc=card.querySelector('.mac');if(mc)mc.outerHTML=macCard(sumM(ms.map(i=>i.mac)),'Plan '+TYPES[dayDraft.type]+' day',sumM(ms.filter(i=>dayDraft.done.includes(i.id)).map(i=>i.mac)))}}
 });
-$('#v-day').addEventListener('input',ev=>{if(ev.target.id==='calc-in'){calcTxt=ev.target.value;$('#calc-out').innerHTML=calcOut();return}const f=ev.target.dataset.f;if(!f)return;dayDraft._t=1;const p=f.split('.');if(p.length===2)dayDraft[p[0]][p[1]]=ev.target.value.trim();else dayDraft[f]=ev.target.value});
+$('#v-day').addEventListener('input',ev=>{if(ev.target.id==='calc-in'){calcTxt=ev.target.value;$('#calc-out').innerHTML=calcOut();return}const ii=ev.target.dataset.ins;if(ii){const[i,k]=ii.split('.');dayDraft._t=1;dayDraft.ins[+i][k]=ev.target.value.trim();const el=$('#al-ins-'+i);if(el)el.innerHTML=insAlerts(dayDraft.ins[+i]);return}const f=ev.target.dataset.f;if(!f)return;dayDraft._t=1;const p=f.split('.');if(p.length===2)dayDraft[p[0]][p[1]]=ev.target.value.trim();else dayDraft[f]=ev.target.value;if(p[0]==='g')$('#al-g').innerHTML=gluAlerts(dayDraft);if(p[0]==='ta')$('#al-ta').innerHTML=taAlerts(dayDraft)});
 async function saveDay(id,o){S.days[id]=o;lsSave();return put('days/'+id,o)}
 async function saveLab(id,o){S.labs[id]=o;lsSave();return put('labs/'+id,o)}
 
