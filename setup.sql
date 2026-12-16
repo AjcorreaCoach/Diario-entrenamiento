@@ -71,3 +71,9 @@ select u.id, u.email, coalesce(u.raw_user_meta_data->>'name', split_part(u.email
              and not exists (select 1 from public.profiles where role='coach') then 'coach' else 'athlete' end
 from auth.users u
 where not exists (select 1 from public.profiles p where p.id = u.id);
+
+-- Permisos de acceso para usuarios con sesión iniciada (las reglas RLS de arriba siguen limitando qué filas ve cada uno).
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.docs to authenticated;
+grant select, update on public.profiles to authenticated;
+grant execute on function public.is_coach() to authenticated;
