@@ -740,9 +740,10 @@ function renderWho(){
 document.addEventListener('change',ev=>{if(ev.target.id==='who-sel'){if(tab==='plan'&&dirty){toast('Guarda o descarta antes los cambios del plan');ev.target.value=uid;return}switchTo(ev.target.value)}});
 async function loadAthletes(){if(!profile||profile.role!=='coach')return;const{data}=await sb.from('profiles').select('id,name,email,role').order('created_at');athletes=data||[]}
 let started=false;
-async function start(user){
+async function start(user){try{await start2(user)}catch(e){toast('Error al iniciar: '+String(e&&(e.message||e)).slice(0,160));console.error(e)}}
+async function start2(user){
  if(started)return;started=true;me=user;$('#auth').hidden=true;$('#app').hidden=false;
- let p=null;for(let i=0;i<3&&!p;i++){const{data}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();p=data;if(!p)await new Promise(r=>setTimeout(r,700))}
+ let p=null;for(let i=0;i<3&&!p;i++){const{data,error}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();if(error)toast('Perfil: '+error.message);p=data;if(!p)await new Promise(r=>setTimeout(r,700))}
  profile=p||{id:user.id,name:user.email,role:'athlete'};
  await loadAthletes();
  const last=localStorage.getItem(LS+'_who');await switchTo(profile.role==='coach'&&last&&athletes.some(a=>a.id===last)?last:user.id);
