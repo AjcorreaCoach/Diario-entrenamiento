@@ -139,6 +139,14 @@ td.n{white-space:nowrap}
 .mch{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.mch span{font:600 12px Inter;background:var(--field);border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--ink)}.mch span.k{background:linear-gradient(135deg,#8b5cf6,#5b3bb8);color:#fff;border-color:transparent}.mch span i{width:7px;height:7px;border-radius:50%;display:inline-block;margin-inline-end:4px;vertical-align:1px}
 .al{border-inline-start:4px solid;border-radius:10px;padding:8px 12px;margin-top:8px;font-size:14px}.al b{display:block;font:700 15px Outfit}.al span{color:var(--ink);opacity:.85}
 .swl{display:grid;gap:6px}.sw{border:1px solid var(--line);border-radius:12px;padding:9px 12px;background:var(--field);display:grid;gap:2px}.sw b{font:600 15px Outfit}.sw small{font-size:12px;font-weight:600}.sw small.u{color:var(--up)}.sw small.d{color:var(--ord)}.sw .opt{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ord);font-weight:700}
+.nvt{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 10px}
+.ml{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px;background:var(--card)}
+.mlh{display:flex;gap:8px;align-items:center}.mlh input{flex:1;font-weight:600;min-width:0}
+.ir{display:grid;grid-template-columns:4.6em 4.8em minmax(0,1fr) 44px;gap:6px;align-items:start;margin-top:8px}
+.ir input,.ir select{width:100%;padding:8px 6px}.ir .im{grid-column:3/4;font-size:12px;color:var(--mut);margin-top:-2px}
+@media(max-width:640px){.ir{grid-template-columns:4.6em 4.8em minmax(0,1fr) 44px;grid-template-areas:'f f f x' 'q u m m';row-gap:4px;padding-bottom:8px;border-bottom:1px solid var(--line)}.ir [data-if]{grid-area:f}.ir [data-iq]{grid-area:q}.ir [data-iu]{grid-area:u}.ir .ix{grid-area:x}.ir .im{grid-area:m;align-self:center;margin:0}}
+.ix{border:1px solid var(--line);background:transparent;color:var(--mut);border-radius:8px;min-height:44px;font-size:18px;cursor:pointer}
+.ladd{border:1px dashed var(--line);background:transparent;color:var(--ord);border-radius:10px;padding:8px 12px;font:600 14px Inter;cursor:pointer;min-height:40px;margin-top:8px}
 .mpick{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:4px 10px;font:500 13px Inter;cursor:pointer;min-height:32px}
 .mwarn{font-size:12px;color:var(--ord);margin-top:4px}
 .calc textarea{width:100%}.calc .res{margin-top:8px}
@@ -1005,12 +1013,13 @@ function dietHist(){const L=nvList();const cur=nutri(today());const tot=(v,t)=>s
  return `<div class="scroll"><table class="cmp"><tr><th>Versión</th>${Object.keys(TYPES).map(t=>`<th>${TYPES[t]} day</th>`).join('')}</tr>${L.map(({v,i,to})=>`<tr><td><b>${esc(nvName(v))}</b>${v===cur?' <span class="pres">actual</span>':''}<small>${v.from?'Desde '+fmtD(v.from):'Desde el inicio'}${to?' hasta '+fmtD(to):''}</small></td>${Object.keys(TYPES).map(t=>{const m=tot(v,t);if(!(v.meals[t]||[]).length)return '<td>—</td>';const pv=i?tot(L[i-1].v,t):null;const dk=pv&&(L[i-1].v.meals[t]||[]).length?Math.round(m.k-pv.k):null;return `<td><b>${f0(m.k)} kcal</b>${dk?` <span class="badge e" style="font-size:13px">${dk>0?'+':''}${dk}</span>`:''}<small>P ${f0(m.p)} · C ${f0(m.c)} · G ${f0(m.g)}</small></td>`}).join('')}</tr>`).join('')}</table></div>`}
 function renderNutriEd(){
  const L=nvList();const curI=L.findIndex(x=>x.v===nutri(today()));if(nvSel==null||nvSel>=L.length)nvSel=curI<0?L.length-1:curI;
- const N=L[nvSel].v,P=prot();const b=blockFor(today());
+ const N=L[nvSel].v,P=prot();const b=blockFor(today());{const key=JSON.stringify([N.meals,N.sup]);if(!nvD||nvD.sel!==nvSel||(!nvD.dirty&&nvD.key!==key))nvD={sel:nvSel,key,meals:Object.fromEntries(Object.keys(TYPES).map(t=>[t,toRows(N.meals[t])])),sup:toRows(N.sup)}};
  $('#p-nutri').innerHTML=`<h2>Dieta y suplementación</h2><p class="sub">Cada ajuste es una versión nueva con su fecha de inicio. Las versiones anteriores se guardan, y cada día usa la dieta que tocaba en esa fecha.</p>
  <div class="chips">${L.map(({v,i})=>`<button class="chip" data-nv="${i}" aria-pressed="${i===nvSel}">${esc(nvName(v))}${i===curI?' · actual':''}</button>`).join('')}</div>
  <div class="row"><label class="f">Nombre de esta versión<input id="nv-n" value="${esc(nvName(N))}"></label>${nvSel?`<label class="f">Empieza el<input type="date" id="nv-from" value="${esc(N.from||today())}"></label>`:'<span class="sub" style="margin:0">Desde el inicio de la temporada</span>'}<button class="btn s" id="nv-dup">Nuevo ajuste (copiar esta)</button><button class="btn s" id="nv-new">Nueva dieta en blanco</button>${nvSel?'<button class="btn d" id="nv-del">Quitar versión</button>':''}</div>
- <p class="sub" style="margin-top:12px">Una línea por comida: nombre, dos puntos y alimentos separados por punto y coma. Los días ya guardados conservan lo que marcaste.</p>
- <div class="grid2">${Object.keys(TYPES).map(t=>{const m=sumM((N.meals[t]||[]).map(([,it])=>macros(it)));return `<label class="f">${TYPES[t]} day<textarea rows="8" data-n="meals.${t}">${esc(toLines(N.meals[t]||[]))}</textarea>${(N.meals[t]||[]).length?macChips(m):''}</label>`}).join('')}<label class="f">Suplementación (momento: suplementos)<textarea rows="8" data-n="sup">${esc(toLines(N.sup||[]))}</textarea></label></div>
+ 
+ <div class="nvt" id="nv-tabs">${[...Object.keys(TYPES),'sup'].map(t=>`<button class="chip" data-nt="${t}" aria-pressed="${t===nvT}">${t==='sup'?'Suplementos':TYPES[t]+' day'}</button>`).join('')}</div>
+ <div id="nv-ed"></div><datalist id="nv-fl">${foods().map(f=>`<option value="${esc(f[0])}">`).join('')}</datalist>
  <div class="row" style="margin-top:10px">${Object.keys(TYPES).map(t=>`<label class="f">Pasos ${TYPES[t]}<input inputmode="numeric" data-n="steps.${t}" value="${(N.steps||{})[t]||''}" style="width:8em"></label>`).join('')}</div>
  <p class="sub" style="margin-top:12px">Tipo de día según la sesión que entrenas</p><div class="row">${b.days.map(d=>`<label class="f">${esc(d.n)}<select data-n="map.${esc(d.id)}">${['high','low'].map(t=>`<option value="${t}"${((N.map||{})[d.id]||'high')===t?' selected':''}>${TYPES[t]}</option>`).join('')}</select></label>`).join('')}</div>
  ${showT?`<h2 style="margin-top:22px">Terapia</h2><p class="sub">Una línea por producto: nombre | dosis | cuándo. Cuándo puede ser todos, high, low, rest, entreno, brazos (días con bíceps o tríceps) o días de la semana (lun,jue).</p>
@@ -1018,13 +1027,50 @@ function renderNutriEd(){
  <details class="nt" style="margin-top:14px"><summary>Alimentos (calorías y macros)</summary><p class="sub" style="margin-top:6px">Una línea por alimento: nombre | kcal | proteína | carbos | grasas, por 100 g en crudo. Si se cuenta por unidades (huevo, plátano) añade "| ud" y pon los valores de una unidad.</p><textarea rows="10" data-n="foods">${esc(foods().map(f=>f.slice(0,5).join(' | ')+(f[5]?' | ud':'')).join('\n'))}</textarea></details>
  <div class="row" style="margin-top:12px"><button class="btn" id="n-save">Guardar ${esc(nvName(N))}${showT?' y terapia':''}</button></div>
  <h2 style="margin-top:22px">Historial de ajustes</h2><p class="sub">Calorías y macros de cada versión por tipo de día, y cuánto cambió respecto a la anterior.</p>${dietHist()}`;
+ renderNvEd();
 }
-async function nvStore(c){await saveCfg(c);if(ed){ed.nutri=c.nutri;ed.nutriV=c.nutriV;ed.prot=c.prot;if(c.foods)ed.foods=c.foods}dayDraft=null;renderNutriEd();if(typeof renderHealth==='function'&&tab==='prog')renderHealth()}
+/* editor visual de comidas: cada comida con sus alimentos en filas (cantidad, unidad, alimento) */
+let nvD=null,nvT='high';
+const UNITS=['gr','ud','ml','mg','mcg','UI','kg'];
+function itParse(t){t=String(t).trim();const m=t.match(/^(\d+(?:[.,]\d+)?(?:\s*-\s*\d+(?:[.,]\d+)?)?)\s*(kg|gr|g|ml|mg|mcg|ui|ud|uds|unidades?)?\.?\s+(.+)$/i);
+ if(!m)return{q:'',u:'gr',f:t};let u=(m[2]||'ud').toLowerCase();u=u==='g'?'gr':u==='ui'?'UI':/^u/.test(u)?'ud':u;return{q:m[1],u,f:m[3].trim()}}
+const itTxt=x=>{const f=(x.f||'').trim();if(!f)return '';if(!String(x.q).trim())return f;return x.q+(x.u==='ud'?'':' '+x.u)+' '+f};
+const toRows=a=>(a||[]).map(([n,it])=>({n,it:(it||[]).map(itParse)}));
+const fromRows=a=>a.map(m=>[m.n.trim(),m.it.map(itTxt).filter(Boolean)]).filter(m=>m[0]||m[1].length).map(m=>[m[0]||'Comida',m[1]]);
+const nvList2=()=>nvT==='sup'?nvD.sup:nvD.meals[nvT];
+const itMac=x=>{const t=itTxt(x);if(!t)return null;const r=parseItem(t);return r.ok?r:null};
+function nvMacHTML(m){return m.k||m.p||m.c||m.g?macChips(m):''}
+function renderNvEd(){const el=$('#nv-ed');if(!el||!nvD)return;const L=nvList2();const sup=nvT==='sup';
+ const tot=sumM(L.map(m=>macros(m.it.map(itTxt).filter(Boolean))));
+ el.innerHTML=`${!sup&&L.length?`<div id="nv-tot">${macCard(tot,TYPES[nvT]+' day')}</div>`:''}
+ ${L.map((m,mi)=>{const mm=macros(m.it.map(itTxt).filter(Boolean));return `<div class="ml" data-mi="${mi}"><div class="mlh"><input data-mn="${mi}" value="${esc(m.n)}" placeholder="${sup?'Momento (p. ej. Ayunas)':'Nombre de la comida'}" aria-label="Nombre"><button class="ix" data-mup="${mi}" title="Subir"${mi?'':' disabled'} aria-label="Subir">↑</button><button class="ix" data-mdel="${mi}" title="Quitar ${sup?'momento':'comida'}" aria-label="Quitar">🗑</button></div>
+  ${sup?'':`<div class="mch" data-mm="${mi}">${nvMacHTML(mm)}</div>`}
+  ${m.it.map((x,ii)=>{const r=sup?null:itMac(x);return `<div class="ir" data-ir="${mi}.${ii}"><input data-iq="${mi}.${ii}" inputmode="decimal" value="${esc(x.q)}" placeholder="Cant." aria-label="Cantidad"><select data-iu="${mi}.${ii}" aria-label="Unidad">${UNITS.map(u=>`<option${u===x.u?' selected':''}>${u}</option>`).join('')}</select><input data-if="${mi}.${ii}" value="${esc(x.f)}" ${sup?'':'list="nv-fl"'} placeholder="${sup?'Suplemento':'Alimento'}" aria-label="Alimento"><button class="ix" data-idel="${mi}.${ii}" aria-label="Quitar">×</button>${sup?'':`<span class="im" data-im="${mi}.${ii}">${imTxt(x,r)}</span>`}</div>`}).join('')}
+  <button class="ladd" data-iadd="${mi}">+ Añadir ${sup?'suplemento':'alimento'}</button></div>`}).join('')}
+ <button class="ladd" id="nv-madd">+ Añadir ${sup?'momento':'comida'}</button>
+ <details class="nt" style="margin-top:12px"><summary>Editar como texto (para pegar)</summary><p class="sub" style="margin-top:6px">Una línea por ${sup?'momento':'comida'}: nombre, dos puntos y ${sup?'suplementos':'alimentos'} separados por punto y coma.</p><textarea id="nv-txt" rows="6">${esc(toLines(fromRows(L)))}</textarea><div class="row" style="margin-top:8px"><button class="btn s" id="nv-txtap">Aplicar texto</button></div></details>`}
+function imTxt(x,r){if(!String(x.f).trim())return '';if(!r)return String(x.q).trim()?'Sin datos de este alimento: añádelo en Alimentos':'';return `${f0(r.k)} kcal · P ${f0(r.p)} · C ${f0(r.c)} · G ${f0(r.g)}`}
+function nvLive(mi,ii){if(nvT==='sup')return;const L=nvList2();const m=L[mi];if(ii!=null){const x=m.it[ii];const s=document.querySelector(`[data-im="${mi}.${ii}"]`);if(s)s.textContent=imTxt(x,itMac(x))}
+ const mm=document.querySelector(`[data-mm="${mi}"]`);if(mm)mm.innerHTML=nvMacHTML(macros(m.it.map(itTxt).filter(Boolean)));
+ const t=$('#nv-tot');if(t)t.innerHTML=macCard(sumM(L.map(m=>macros(m.it.map(itTxt).filter(Boolean)))),TYPES[nvT]+' day')}
+$('#p-nutri').addEventListener('input',ev=>{const t=ev.target;if(!nvD)return;const L=nvList2();
+ if(t.dataset.mn!=null){L[+t.dataset.mn].n=t.value;nvD.dirty=1;return}
+ for(const[k,f]of[['iq','q'],['iu','u'],['if','f']])if(t.dataset[k]!=null){const[mi,ii]=t.dataset[k].split('.').map(Number);L[mi].it[ii][f]=t.value;nvD.dirty=1;nvLive(mi,ii);return}});
+async function nvStore(c){nvD=null;await saveCfg(c);if(ed){ed.nutri=c.nutri;ed.nutriV=c.nutriV;ed.prot=c.prot;if(c.foods)ed.foods=c.foods}dayDraft=null;renderNutriEd();if(typeof renderHealth==='function'&&tab==='prog')renderHealth()}
 const nvPick=v=>({meals:clone(v.meals||{low:[],high:[],rest:[]}),sup:clone(v.sup||[]),steps:clone(v.steps||{}),map:clone(v.map||{})});
 $('#p-nutri').addEventListener('click',async ev=>{
- const ch=ev.target.closest('[data-nv]');if(ch){nvSel=+ch.dataset.nv;renderNutriEd();return}
+ const tg=ev.target.closest('[data-nt],[data-iadd],[data-idel],[data-mdel],[data-mup],#nv-madd,#nv-txtap');
+ if(tg&&nvD){const L=nvList2();const d=tg.dataset;
+  if(d.nt){nvT=d.nt;document.querySelectorAll('#nv-tabs [data-nt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.nt===nvT));renderNvEd();return}
+  if(d.iadd!=null){const mi=+d.iadd;L[mi].it.push({q:'',u:'gr',f:''});nvD.dirty=1;renderNvEd();const q=document.querySelector(`[data-iq="${mi}.${L[mi].it.length-1}"]`);if(q)q.focus();return}
+  if(d.idel!=null){const[mi,ii]=d.idel.split('.').map(Number);L[mi].it.splice(ii,1);nvD.dirty=1;renderNvEd();return}
+  if(d.mup!=null){const mi=+d.mup;if(mi>0){[L[mi-1],L[mi]]=[L[mi],L[mi-1]];nvD.dirty=1;renderNvEd()}return}
+  if(d.mdel!=null){const mi=+d.mdel;ask(`¿Quitar ${L[mi].n||'esta comida'}? Se aplica al pulsar Guardar.`,()=>{L.splice(mi,1);nvD.dirty=1;renderNvEd()},'Quitar');return}
+  if(tg.id==='nv-madd'){L.push({n:nvT==='sup'?'':'Comida '+(L.length+1),it:[{q:'',u:'gr',f:''}]});nvD.dirty=1;renderNvEd();const ins=document.querySelectorAll('[data-mn]');if(ins.length)ins[ins.length-1].focus();return}
+  if(tg.id==='nv-txtap'){const rows=toRows(fromLines($('#nv-txt').value));if(nvT==='sup')nvD.sup=rows;else nvD.meals[nvT]=rows;nvD.dirty=1;renderNvEd();toast('Texto aplicado: revisa y pulsa Guardar');return}}
+ const ch=ev.target.closest('[data-nv]');if(ch){const go=()=>{nvSel=+ch.dataset.nv;nvD=null;renderNutriEd()};if(nvD&&nvD.dirty&&+ch.dataset.nv!==nvSel){ask('Tienes cambios sin guardar en esta versión. ¿Cambiar de versión y descartarlos?',go,'Descartar');return}go();return}
  const L=nvList();const sel=L[nvSel].v;
- if(ev.target.id==='nv-dup'||ev.target.id==='nv-new'){const blank=ev.target.id==='nv-new';const c=clone(S.cfg);const vs=c.nutriV||(c.nutriV=[]);const last=L[L.length-1].v;let f=today();if(last.from&&last.from>=f)f=ds(new Date(pd(last.from).getTime()+864e5));
+ if(ev.target.id==='nv-dup'||ev.target.id==='nv-new'){if(nvD&&nvD.dirty){toast('Primero pulsa Guardar para no perder tus cambios');return}const blank=ev.target.id==='nv-new';const c=clone(S.cfg);const vs=c.nutriV||(c.nutriV=[]);const last=L[L.length-1].v;let f=today();if(last.from&&last.from>=f)f=ds(new Date(pd(last.from).getTime()+864e5));
   const src=blank?{meals:{low:[],high:[],rest:[]},sup:clone(sel.sup||[]),steps:clone(sel.steps||{}),map:clone(sel.map||{})}:nvPick(sel);
   vs.push(Object.assign({id:'nv'+Date.now(),n:(blank?'Dieta nueva ':'Ajuste ')+(vs.length+1),from:f},src));await nvStore(c);nvSel=nutriVs().length-1;renderNutriEd();toast(blank?'Dieta en blanco creada: escribe tus comidas y pulsa Guardar':'Copia creada: cambia lo que quieras y pulsa Guardar');return}
  if(ev.target.id==='nv-del'){ask(`¿Quitar la versión ${nvName(sel)}? Los días que la usaban pasarán a la versión anterior. Lo que marcaste esos días se conserva.`,async()=>{const c=clone(S.cfg);c.nutriV=(c.nutriV||[]).filter(v=>v.id!==sel.id);nvSel=null;await nvStore(c);toast('Versión quitada')},'Quitar');return}
@@ -1033,6 +1079,7 @@ $('#p-nutri').addEventListener('click',async ev=>{
  document.querySelectorAll('#p-nutri [data-n]').forEach(el=>{const k=el.dataset.n.split('.');const v=el.value;
   if(k[0]==='meals')N.meals[k[1]]=fromLines(v);else if(k[0]==='sup')N.sup=fromLines(v);else if(k[0]==='steps')N.steps[k[1]]=parseInt(v)||0;else if(k[0]==='map')N.map[k.slice(1).join('.')]=v;
   else if(k[0]==='prot')P.items=v.split('\n').map(l=>l.split('|').map(x=>x.trim())).filter(a=>a[0]).map(a=>[a[0],a[1]||'',a[2]||'todos']);else if(k[0]==='pnotes')P.notes=v.trim();else if(k[0]==='foods')FD=v.split('\n').map(l=>l.split('|').map(x=>x.trim())).filter(a=>a[0]&&a.length>=5).map(a=>{const r=[a[0],num(a[1])||0,num(a[2])||0,num(a[3])||0,num(a[4])||0];if(/^ud/i.test(a[5]||''))r.push(1);return r})});
+ if(nvD){for(const t of Object.keys(TYPES))N.meals[t]=fromRows(nvD.meals[t]);N.sup=fromRows(nvD.sup)}
  const nm=($('#nv-n').value||'').trim();const fr=$('#nv-from')?$('#nv-from').value:null;
  if(fr!=null){if(!fr){toast('Pon la fecha de inicio');return}if((S.cfg.nutriV||[]).some(v=>v.id!==sel.id&&v.from===fr)){toast('Ya hay otra versión que empieza ese día');return}}
  const c=clone(S.cfg);c.prot=P;if(FD&&FD.length)c.foods=FD;
