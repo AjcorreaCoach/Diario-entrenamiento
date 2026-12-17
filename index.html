@@ -31,6 +31,12 @@ header p{margin:4px 0 14px;font-size:15px}
 .kpi{background:#ffffff0d;border:1px solid #a78bfa2e;border-radius:12px;padding:10px 12px;backdrop-filter:blur(6px)}
 .kpi b{display:block;font:700 clamp(22px,5vw,30px)/1.1 Outfit,sans-serif}
 .kpi span{font-size:13px;color:#b9bac0}
+.fpill{display:flex;align-items:center;gap:8px;width:100%;margin:-6px 0 14px;padding:9px 12px;border-radius:12px;border:1px solid #a78bfa2e;background:#ffffff0d;color:#fff;font:600 14px Outfit,sans-serif;text-align:left;cursor:pointer}.fpill u{margin-inline-start:auto;color:#c4b5fd;font-size:13px}
+.fdot{display:inline-block;flex:none;width:12px;height:12px;border-radius:50%}
+.fhd b{display:block;font:700 clamp(22px,5vw,28px)/1.15 Outfit,sans-serif}.fhd span{display:block;color:var(--ink);font-size:14px;margin-top:4px}
+.fmeter{position:relative;height:10px;border-radius:6px;margin:12px 0 4px;background:linear-gradient(90deg,var(--up) 0 35%,light-dark(#c9a400,#facc15) 35% 60%,var(--down) 60%)}.fmeter i{position:absolute;top:-4px;width:4px;height:18px;margin-left:-2px;border-radius:2px;background:var(--ink)}
+.fsigs{display:grid;gap:8px;margin-top:12px}.fsig{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--field);text-align:left;color:var(--ink);font:inherit}.fsig .fdot{margin-top:5px}.fsig b{display:block;font:600 15px Outfit,sans-serif}.fsig small{display:block;font-size:13px;color:var(--mut);margin-top:2px}
+.fwho{cursor:pointer;width:100%}.fwho[aria-current]{border-color:var(--ord)}.fx{border:0;background:none;color:inherit;cursor:pointer;padding:0 0 0 6px;font-size:13px}
 .kpi i{font-style:normal;font-size:13px;font-weight:600;color:#c4b5fd}
 @media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 nav{display:flex;gap:4px;overflow-x:auto}
@@ -150,6 +156,7 @@ td.n{white-space:nowrap}
   <div class="season" id="season"></div>
   <div class="slab" id="slab"></div>
   <div class="kpis" id="kpis"></div>
+  <button class="fpill" id="fatpill" hidden></button>
   <nav role="tablist">
    <button role="tab" data-t="log" aria-selected="true">Registrar</button>
    <button role="tab" data-t="day" aria-selected="false">Dieta y salud</button>
@@ -177,6 +184,8 @@ td.n{white-space:nowrap}
  </section>
  <section id="v-day" hidden></section>
  <section id="v-prog" hidden>
+  <div id="fat-team"></div>
+  <div class="card" id="fat"></div>
   <div class="card">
    <h2 id="pg-title">Progreso por ejercicio</h2>
    <p class="sub" id="pg-sub">1RM estimado de la top set (o de la mejor serie) en cada sesión.</p>
@@ -530,7 +539,7 @@ function renderProg(){
  const old=[...logged].filter(id=>!inPlan.has(id));if(old.length)h+=`<optgroup label="Otros bloques">${old.map(id=>`<option value="${esc(id)}">${esc(exName(id))} (${history(id).length})</option>`).join('')}</optgroup>`;
  sel.innerHTML=h;
  if(v&&[...sel.options].some(o=>o.value===v))sel.value=v;else{const w=[...logged].sort((a,b)=>history(b).length-history(a).length)[0];if(w)sel.value=w}
- drawEx();
+ drawEx();renderFat();renderTeam();
  const rows=[...logged].map(id=>{const h=history(id).filter(x=>x.b.e);if(h.length<2)return null;return{id,p:(h[h.length-1].b.e/h[0].b.e-1)*100}}).filter(Boolean).sort((a,b)=>b.p-a.p);
  const mx=Math.max(5,...rows.map(r=>Math.abs(r.p)));
  $('#bars-str').innerHTML=rows.length?rows.map(r=>`<div class="b"><span>${esc(exName(r.id))}</span><span class="t"><i style="left:${r.p<0?50-Math.abs(r.p)/mx*50:50}%;width:${Math.max(1,Math.abs(r.p)/mx*50)}%;background:${r.p>=0?'var(--up)':'var(--down)'}"></i></span><span class="v" style="color:${r.p>=0?'var(--up)':'var(--down)'}">${r.p>0?'+':''}${f1(r.p)}%</span></div>`).join(''):'<p class="empty">Aparecerá cuando tengas al menos 2 sesiones del mismo ejercicio.</p>';
@@ -554,6 +563,90 @@ function drawEx(){
  $('#tb-ex').innerHTML=h.length?'<thead><tr><th>Fecha</th><th>Series (kg×reps)</th><th>Volumen</th><th>1RM est.</th></tr></thead><tbody>'+h.slice().reverse().map((x,i,a)=>{const p=a[i+1];const c=p&&p.b.e?x.b.e-p.b.e:0;return `<tr><td class="n">${fmtD(x.s.date)}${x.s.wk?' · S'+x.s.wk:''}</td><td>${esc(setStr(exSets(x.s,id)))}</td><td>${f0(vol(exSets(x.s,id)))}</td><td class="n"><b>${f1(x.b.e)}</b> ${p?`<span class="badge ${c>0?'u':c<0?'d':'e'}">${c>0?'▲':c<0?'▼':'='}</span>`:''}${x.b.e===best&&best?' · mejor':''}</td></tr>`}).join('')+'</tbody>':'';
 }
 $('#pg-ex').addEventListener('change',drawEx);
+
+/* ---------- fatiga y descargas ---------- */
+const DLD=7,clamp=v=>Math.max(0,Math.min(1,v)),avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,capF=t=>t.charAt(0).toUpperCase()+t.slice(1);
+const FLV={g:['Recuperas bien','Sin señales de fatiga acumulada: sigue apretando.'],y:['Vigila la fatiga','Se está acumulando cansancio. Cuida sueño y comida esta semana y, si sigue igual, planifica la descarga.'],r:['Toca descarga','Varias señales a la vez. Una semana de descarga te ayudará a volver a progresar.']};
+const LVC={g:'var(--up)',y:'light-dark(#8a6d00,#facc15)',r:'var(--down)',b:'var(--ord)'};
+const sevL=s=>s==null?'b':s<.34?'g':s<.67?'y':'r';
+function planIdx(cfg){const m={};for(const b of (cfg&&cfg.blocks)||[])for(const d of b.days||[])for(const e of d.ex||[])m[e.id]=e;return m}
+function fatigueOf(X,ref){
+ ref=ref||today();const cfg=X.cfg||{};const dls=(cfg.deloads||[]).filter(a=>a<=ref).sort();
+ const inDl=d=>dls.some(a=>d>=a&&d<addD(a,DLD));
+ const ss=Object.values(X.sessions||{}).filter(s=>s&&s.date&&s.date<=ref&&!inDl(s.date)).sort((a,b)=>a.date<b.date?-1:1);
+ const sets=(s,id)=>(s.ex&&s.ex[id]&&s.ex[id].sets||[]).filter(x=>num(x.r)>0);
+ const rec=addD(ref,-13),P=planIdx(cfg),out=[];
+ // 1. rendimiento: fuerza estimada contando el RIR (kg × (reps + RIR))
+ const ids=new Set();for(const s of ss)for(const id in s.ex||{})ids.add(id);const ch=[];
+ for(const id of ids){const h=ss.map(s=>{let e=0;for(const x of sets(s,id)){const kg=num(x.kg);if(!kg)continue;const v=e1(kg,num(x.r)+Math.min(5,Math.max(0,num(x.rir)||0)));if(v>e)e=v}return{d:s.date,e,n:s.ex&&s.ex[id]&&s.ex[id].n}}).filter(x=>x.e);
+  if(h.length<3||h[h.length-1].d<rec)continue;const r=h.slice(-2),o=h.slice(-5,-2);
+  ch.push({n:h[h.length-1].n||(P[id]&&P[id].n)||id,p:(avg(r.map(x=>x.e))/avg(o.map(x=>x.e))-1)*100})}
+ if(ch.length>=3){const dn=ch.filter(c=>c.p<=-2.5).sort((a,b)=>a.p-b.p),up=ch.filter(c=>c.p>=1).length;
+  out.push({k:'perf',t:'Rendimiento',w:.35,sev:clamp((dn.length/ch.length-.1)/.4),msg:dn.length?`${dn.length} de ${ch.length} ejercicios rinden menos en sus 2 últimas sesiones que en las anteriores (contando el RIR): ${dn.slice(0,3).map(c=>esc(c.n)+' '+f1(c.p)+'%').join(', ')}.`:`Ningún ejercicio ha bajado. ${up} de ${ch.length} siguen subiendo.`})}
+ else out.push({k:'perf',t:'Rendimiento',sev:null,msg:'Hacen falta al menos 3 ejercicios con 3 sesiones cada uno para comparar.'});
+ // 2. series que no llegan al rango de reps del plan
+ const mr=(a0,a1)=>{let a=0,b=0;for(const s of ss){if(s.date<a0||s.date>a1)continue;for(const id in s.ex||{}){const e=P[id];if(!e)continue;for(const x of sets(s,id)){const rg=x.t==='TS'?e.ts:x.t==='BO'?(e.bo||e.ts):e.r;const mn=rg&&num(rg[0]);if(!mn||!rg[1])continue;b++;if(num(x.r)<mn)a++}}}return{a,b}};
+ const m1=mr(rec,ref),m0=mr(addD(ref,-41),addD(rec,-1));
+ if(m1.b>=8){const s1=m1.a/m1.b,s0=m0.b>=8?m0.a/m0.b:null;out.push({k:'reps',t:'Reps por debajo del objetivo',w:.15,sev:clamp((s1-.1)/.25-(s0!=null&&s0>=s1?.3:0)),msg:`${Math.round(s1*100)}% de tus series de las últimas 2 semanas se quedaron por debajo del rango del plan${s0!=null?` (antes, ${Math.round(s0*100)}%)`:''}.`})}
+ // 3. recuperación: control de cada mañana y datos del reloj
+ const dy=Object.values(X.days||{}).filter(d=>d&&d.date<=ref);const win=(a,b,k)=>dy.filter(d=>d.date>=a&&d.date<=b).map(d=>num(d[k])).filter(v=>v!=null);
+ const r0=addD(ref,-6),b0=addD(ref,-35),b1=addD(ref,-7),parts=[];
+ const sl=win(r0,ref,'sleep');if(sl.length>=3){const v=avg(sl);parts.push({sev:clamp((7-v)/1.5),txt:`sueño medio ${f1(v)} h`})}
+ for(const[k,l,bad]of[['en','energía',0],['mo','motivación',0],['ag','agujetas',1]]){const a=win(r0,ref,k);if(a.length>=3){const v=avg(a);parts.push({sev:bad?clamp((v-2.5)/1.5):clamp((3.5-v)/1.5),txt:`${l} ${f1(v)}/5`})}}
+ const hv=win(r0,ref,'hrv'),hb=win(b0,b1,'hrv');if(hv.length>=3&&hb.length>=5){const p=(avg(hv)/avg(hb)-1)*100;parts.push({sev:clamp((-p-5)/15),txt:`VFC ${f0(avg(hv))} ms (${p>0?'+':''}${f0(p)}% frente a tu media)`})}
+ const fr=win(r0,ref,'fcr'),fb=win(b0,b1,'fcr');if(fr.length>=3&&fb.length>=5){const d=avg(fr)-avg(fb);parts.push({sev:clamp((d-2)/6),txt:`pulso en reposo ${f0(avg(fr))} lpm (${d>0?'+':''}${f0(d)} frente a tu media)`})}
+ if(parts.length){const sv=parts.map(p=>p.sev);out.push({k:'rec',t:'Recuperación, últimos 7 días',w:.3,sev:.6*avg(sv)+.4*Math.max(...sv),msg:capF(parts.sort((a,b)=>b.sev-a.sev).map(p=>p.txt).join(' · '))+'.'})}
+ else out.push({k:'rec',t:'Recuperación',sev:null,msg:'Rellena cada mañana sueño, energía, agujetas y motivación en Dieta y salud (al menos 3 días por semana).'});
+ // 4. semanas de trabajo sin descargar
+ const last=dls[dls.length-1];const st=last?addD(last,DLD):(cfg.start||(ss[0]&&ss[0].date));
+ if(st&&st<=ref){const w=Math.floor((pd(ref)-pd(st))/864e5/7+.01);out.push({k:'wk',t:'Semanas seguidas sin descarga',w:.2,sev:clamp((w-4)/4),msg:`${w} ${w===1?'semana':'semanas'} ${last?'desde tu última descarga':'desde el inicio de la temporada'}. Lo habitual es descargar cada 5-8 semanas de trabajo duro.`})}
+ const av=out.filter(x=>x.sev!=null&&x.w),tw=av.reduce((a,x)=>a+x.w,0);const score=tw?Math.round(av.reduce((a,x)=>a+x.w*x.sev,0)/tw*100):null;
+ const enough=av.some(x=>x.k==='perf'||x.k==='rec');const g=k=>(out.find(x=>x.k===k)||{}).sev||0;
+ const lv=!enough||score==null?null:(score>=60||(g('perf')>=.6&&g('rec')>=.5))?'r':score>=35?'y':'g';
+ return{score,lv,sig:out,enough,dl:dls.find(a=>ref>=a&&ref<addD(a,DLD)),last,dls:(cfg.deloads||[]).slice().sort()};
+}
+function fatHead(F){if(F.dl)return `<div class="fhd" style="color:${LVC.b}"><b>Semana de descarga</b><span>Hasta el ${fmtD(addD(F.dl,DLD-1))}</span></div>`;
+ if(!F.lv)return `<div class="fhd" style="color:var(--mut)"><b>Aún faltan datos</b><span>Necesito unas 3 semanas de entrenos y el control de cada mañana para darte un aviso fiable.</span></div>`;
+ return `<div class="fhd" style="color:${LVC[F.lv]}"><b>${FLV[F.lv][0]} · ${F.score}/100</b><span>${FLV[F.lv][1]}</span></div><div class="fmeter" aria-hidden="true"><i style="left:${F.score}%"></i></div>`}
+function renderFat(){const el=$('#fat');if(!el||!S.cfg)return;const F=fatigueOf(S);const dls=F.dls.slice().reverse();
+ el.innerHTML=`<div class="exh"><h2>Fatiga y descarga</h2>${F.lv&&!F.dl?`<span class="fdot" style="background:${LVC[F.lv]}"></span>`:''}</div>
+ ${fatHead(F)}
+ ${F.dl?'<p class="sub">Esta semana: la mitad de series, mismos ejercicios y 3-4 RIR en todas. Estas sesiones no cuentan para el indicador.</p>':''}
+ <div class="fsigs">${F.sig.map(s=>`<div class="fsig"><span class="fdot" style="background:${LVC[sevL(s.sev)]}"></span><div><b>${s.t}</b><small>${s.msg}</small></div></div>`).join('')}</div>
+ <h3 style="margin:16px 0 6px">Descargas</h3>
+ <div class="row"><label class="f">Desde<input type="date" id="dl-date" value="${today()}"></label><button class="btn s" id="dl-start">Marcar semana de descarga</button></div>
+ ${dls.length?`<div class="chips" style="margin-top:8px">${dls.map(d=>`<span class="chip" aria-pressed="false">Semana ${weekOf(d)} · ${fmtD(d)} <button class="fx" data-dldel="${esc(d)}" aria-label="Quitar">✕</button></span>`).join('')}</div>`:'<p class="sub" style="margin-top:6px">Todavía no has hecho ninguna descarga.</p>'}
+ <details class="nt" style="margin-top:10px"><summary>¿Cómo se calcula?</summary><p>Junto 4 señales y doy una nota de 0 a 100 (más alta, más fatiga). <b>Rendimiento</b> (35%): compara tu fuerza estimada de las 2 últimas sesiones de cada ejercicio con las 3 anteriores, contando el RIR, así que si mueves el mismo peso con menos RIR también cuenta como bajada. <b>Reps por debajo del objetivo</b> (15%): series que no llegan al mínimo del rango del plan. <b>Recuperación</b> (30%): tu control de cada mañana (sueño, energía, agujetas, motivación) y, si los apuntas, la VFC y el pulso en reposo del reloj frente a tu propia media. <b>Semanas sin descarga</b> (20%). Por debajo de 35 vas bien, de 35 a 59 vigila, y desde 60 (o si bajan las marcas y la recuperación a la vez) toca descarga.</p></details>`;
+}
+let TEAM=null;
+async function loadTeam(force){if(!sb||!profile||profile.role!=='coach')return;if(TEAM&&!force&&Date.now()-TEAM.t<3e5)return;
+ const ids=athletes.map(a=>a.id);const by={};for(const id of ids)by[id]={sessions:{},days:{},cfg:null};
+ for(let f=0;;f+=1000){const{data,error}=await sb.from('docs').select('user_id,col,id,data').in('user_id',ids).in('col',['sessions','days','config']).order('user_id').order('col').order('id').range(f,f+999);if(error)return;
+  for(const r of data){const o=by[r.user_id];if(!o)continue;if(r.col==='config'){if(r.id==='main')o.cfg=r.data}else o[r.col][r.id]=r.data}if(data.length<1000)break}
+ TEAM={t:Date.now(),by}}
+async function renderTeam(){const el=$('#fat-team');if(!el)return;if(!profile||profile.role!=='coach'||athletes.length<2){el.innerHTML='';return}
+ if(!TEAM)el.innerHTML='<div class="card"><h2>Fatiga de tus atletas</h2><p class="sub">Cargando…</p></div>';
+ await loadTeam();if(!TEAM){el.innerHTML='';return}
+ const rows=athletes.map(a=>{const X=a.id===uid?S:TEAM.by[a.id]||{};const F=fatigueOf({sessions:X.sessions,days:X.days,cfg:X.cfg||(a.id===uid?S.cfg:{})});const top=F.sig.filter(s=>s.sev!=null).sort((x,y)=>y.sev-x.sev)[0];return{a,F,top}}).sort((x,y)=>(y.F.dl?-1:y.F.score??-2)-(x.F.dl?-1:x.F.score??-2));
+ el.innerHTML=`<div class="card"><h2>Fatiga de tus atletas</h2><p class="sub">Ordenados de más a menos cansados. Toca uno para ver el detalle.</p><div class="fsigs">${rows.map(({a,F,top})=>{const c=F.dl?LVC.b:F.lv?LVC[F.lv]:'var(--mut)';const lab=F.dl?'En descarga':F.lv?FLV[F.lv][0]+' · '+F.score:'Faltan datos';
+  return `<button class="fsig fwho" data-fwho="${esc(a.id)}"${a.id===uid?' aria-current="true"':''}><span class="fdot" style="background:${c}"></span><div><b>${esc(a.id===me.id?(a.name||'Yo')+' (yo)':(a.name||a.email||'Atleta'))}</b><small><span style="color:${c};font-weight:700">${lab}</span>${top&&F.lv&&!F.dl?' · '+top.t:''}</small></div></button>`}).join('')}</div></div>`}
+/* datos del Apple Watch con un Atajo de iPhone: ?reloj=1&sueno=7.2&hrv=55&fcr=52&pasos=9000 */
+async function watchImport(){const q=new URLSearchParams(location.search);if(!q.has('reloj')||!me||uid!==me.id)return;
+ const date=/^\d{4}-\d{2}-\d{2}$/.test(q.get('fecha')||'')?q.get('fecha'):today();const v=k=>{const x=num(q.get(k));return x==null?null:x};
+ const D=clone(S.days[date]||{date,type:suggestType(date),done:[]});const got=[];
+ const sl=v('sueno');if(sl!=null&&sl>0){const h=sl>1440?sl/3600:sl>24?sl/60:sl;D.sleep=String(Math.round(h*10)/10);got.push('sueño '+f1(h)+' h')}
+ const hrv=v('hrv');if(hrv!=null&&hrv>0){D.hrv=String(Math.round(hrv));got.push('VFC '+Math.round(hrv)+' ms')}
+ const fc=v('fcr');if(fc!=null&&fc>0){D.fcr=String(Math.round(fc));got.push('pulso en reposo '+Math.round(fc))}
+ const ps=v('pasos');if(ps!=null&&ps>=0){D.steps=String(Math.round(ps));got.push(f0(ps)+' pasos')}
+ try{window.history.replaceState(null,'',location.pathname+'#day')}catch(e){}
+ if(!got.length){toast('El atajo no trajo datos del reloj');return}
+ D.savedAt=new Date().toISOString();await saveDay(date,D);if(dd.date===date)dayDraft=null;toast('Del reloj ('+fmtD(date)+'): '+got.join(' · '));show('day')}
+$('#v-prog').addEventListener('click',ev=>{
+ if(ev.target.id==='dl-start'){const d=$('#dl-date').value||today();ask(`¿Marcar una semana de descarga del ${fmtD(d)} al ${fmtD(addD(d,DLD-1))}? Esos entrenos no contarán para el indicador de fatiga.`,async()=>{const c=clone(S.cfg);c.deloads=[...new Set([...(c.deloads||[]),d])].sort();await saveCfg(c);if(ed)ed.deloads=c.deloads;TEAM=null;toast('Descarga marcada');refresh()},'Marcar');return}
+ const x=ev.target.closest('[data-dldel]');if(x){const d=x.dataset.dldel;ask(`¿Quitar la descarga del ${fmtD(d)}?`,async()=>{const c=clone(S.cfg);c.deloads=(c.deloads||[]).filter(y=>y!==d);await saveCfg(c);if(ed)ed.deloads=c.deloads;TEAM=null;refresh()},'Quitar');return}
+ const w=ev.target.closest('[data-fwho]');if(w&&w.dataset.fwho!==uid){if(tab==='plan'&&dirty)return;switchTo(w.dataset.fwho);scrollTo({top:0,behavior:'smooth'})}
+});
+$('#fatpill').addEventListener('click',()=>{show('prog');setTimeout(()=>$('#fat').scrollIntoView({behavior:'smooth',block:'start'}),50)});
 
 /* ---------- semanas ---------- */
 let wkDay=null;
@@ -668,7 +761,7 @@ $('#v-plan').addEventListener('click',ev=>{
 });
 async function savePlan(){
  for(const b of ed.blocks)for(const d of b.days)for(const e of d.ex){e.n=(e.n||'').trim()||'Ejercicio';if(e.ts){if(e.ts[1]<e.ts[0])e.ts[1]=e.ts[0]}}
- await saveCfg(ed);dirty=false;toast('Plan guardado');EX=exIndex();ed=null;renderPlan();refresh();
+ if(S.cfg&&S.cfg.deloads)ed.deloads=S.cfg.deloads;await saveCfg(ed);dirty=false;toast('Plan guardado');EX=exIndex();ed=null;renderPlan();refresh();
 }
 
 /* ---------- dieta, suplementos, terapia y salud ---------- */
@@ -843,8 +936,10 @@ ${swapCard(D.type)}
    <label class="f">Glucosa 30-60 min después<input inputmode="numeric" data-ins="${i}.gd" value="${esc(x.gd||'')}" placeholder="mg/dL"></label>
    <label class="f">Carbos tomados (g)<input inputmode="numeric" data-ins="${i}.c" value="${esc(x.c||'')}"></label></div>
    <div class="row" style="margin-top:6px;justify-content:space-between"><span id="al-ins-${i}">${insAlerts(x)}</span><button class="btn d" data-insdel="${i}">Quitar</button></div></div>`).join('')||'<p class="empty">Sin dosis registradas este día.</p>'}</div>`:''}
- <div class="card"><h2>Sensaciones y medidas</h2>
-  <div class="row">${fld('en','Energía 1-5',D.en,'','6em','numeric')}${fld('hu','Hambre 1-5',D.hu,'','6em','numeric')}${fld('di','Digestión 1-5',D.di,'','6em','numeric')}${fld('pu','Pump 1-5',D.pu,'','6em','numeric')}</div>
+ <div class="card"><h2>Sensaciones y recuperación</h2>
+  <p class="sub">Rellénalo cada mañana (con el sueño de arriba): alimenta el indicador de fatiga de Progreso. 1 es muy bajo y 5 muy alto; en agujetas, 5 es mucho dolor.</p>
+  <div class="row">${fld('en','Energía 1-5',D.en,'','6em','numeric')}${fld('mo','Motivación 1-5',D.mo,'','6em','numeric')}${fld('ag','Agujetas 1-5',D.ag,'','6em','numeric')}${fld('hu','Hambre 1-5',D.hu,'','6em','numeric')}${fld('di','Digestión 1-5',D.di,'','6em','numeric')}${fld('pu','Pump 1-5',D.pu,'','6em','numeric')}</div>
+  <div class="row" style="margin-top:8px">${fld('hrv','VFC del reloj (ms)',D.hrv,'opcional','8em','numeric')}${fld('fcr','Pulso en reposo',D.fcr,'opcional','8em','numeric')}</div>
   <p class="sub" style="margin-top:10px">Las medidas semanales están ahora en <a href="#fotos" data-go="fotos">Fotos y medidas</a>.</p>
   <label class="f" style="margin-top:8px">Notas del día<textarea data-f="notes">${esc(D.notes??'')}</textarea></label></div>
  <div class="card"><div class="exh"><h2>Analíticas</h2><button class="btn s" id="lab-new">${S.labs[dd.date]?'Editar la de este día':'Añadir analítica de este día'}</button></div>
@@ -961,6 +1056,7 @@ function renderHeader(){
  const old=bws.filter(x=>x.date<=addD(today(),-28)).pop()||bws[0];
  $('#kpis').innerHTML=[[`${thisWk}/${pw}`,'Sesiones esta semana'],[l.length?Math.min(100,Math.round(c4/(pw*weeksDone)*100))+'%':'—','Adherencia últimas semanas'],[tot?`${up}/${tot}`:'—','Ejercicios que mejoraron la última vez'],[lb?f1(lb.kg)+' kg':'—','Peso corporal',lb&&old&&old!==lb?`${lb.kg-old.kg>0?'+':''}${f1(lb.kg-old.kg)} kg`:'']]
   .map(k=>`<div class="kpi"><b>${k[0]}</b><span>${k[1]}</span>${k[2]?` <i>${k[2]}</i>`:''}</div>`).join('');
+ {const F=fatigueOf(S),fp=$('#fatpill');fp.hidden=!(F.lv||F.dl);if(!fp.hidden)fp.innerHTML=`<span class="fdot" style="background:${F.dl?LVC.b:LVC[F.lv]}"></span>${F.dl?'Semana de descarga hasta el '+fmtD(addD(F.dl,DLD-1)):'Fatiga: '+FLV[F.lv][0].toLowerCase()+' · '+F.score+'/100'}<u>Ver por qué</u>`}
  $('#headline').textContent=tot?`${up} de ${tot} ejercicios subieron su 1RM estimado en su última sesión.`:'Sobrecarga progresiva: cada sesión, más kilos, más reps o mejor técnica.';
 }
 
@@ -968,7 +1064,7 @@ function renderHeader(){
 let tab='log';const TABS=['log','day','prog','fotos','weeks','hist','plan'];
 function show(t){if(tab==='plan'&&t!=='plan'&&dirty){ask('Tienes cambios del plan sin guardar. ¿Salir y descartarlos?',()=>{dirty=false;ed=null;show(t)},'Descartar');return}
  tab=t;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));for(const v of TABS)$('#v-'+v).hidden=v!==t;
- try{history.replaceState(null,'','#'+t)}catch(e){}renderTab()}
+ try{window.history.replaceState(null,'','#'+t)}catch(e){}renderTab()}
 function renderTab(){if(tab==='log')renderLog();else if(tab==='day')renderDay();else if(tab==='prog'){renderProg();renderHealth()}else if(tab==='fotos')renderFotos();else if(tab==='weeks')renderWeeks();else if(tab==='hist')renderHist();else renderPlan()}
 document.querySelector('nav').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b)show(b.dataset.t)});
 function refresh(){HC={};EX=exIndex();renderHeader();if(tab==='log')renderLog();else if(tab==='plan'){if(!dirty){ed=null;renderPlan()}}else renderTab()}
@@ -1114,7 +1210,8 @@ async function start2(user){
  let p=null;for(let i=0;i<3&&!p;i++){const{data,error}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();if(error){lastErr='Perfil: '+error.message+(error.code?' ['+error.code+']':'');toast(lastErr)}p=data;if(!p)await new Promise(r=>setTimeout(r,700))}
  profile=p||{id:user.id,name:user.email,role:'athlete'};
  await loadAthletes();
- const last=localStorage.getItem(LS+'_who');await switchTo(profile.role==='coach'&&last&&athletes.some(a=>a.id===last)?last:user.id);
+ const last=localStorage.getItem(LS+'_who');await switchTo(profile.role==='coach'&&last&&athletes.some(a=>a.id===last)&&!location.search.includes('reloj')?last:user.id);
+ await watchImport();
 }
 /* pantalla de acceso */
 let authMode='in';
