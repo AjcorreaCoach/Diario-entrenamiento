@@ -102,6 +102,7 @@ td.n{white-space:nowrap}
 .hyp-t{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--mut);margin-top:6px}
 .dlg{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;z-index:8;padding:16px}
 .dlg>div{background:var(--card);border-radius:14px;padding:18px;max-width:380px}
+#dlg-t{white-space:pre-line}
 .empty{color:var(--mut);font-size:14px;padding:10px 0}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -352,7 +353,7 @@ const f1=n=>(Math.round(n*10)/10).toLocaleString('es-ES');
 const f0=n=>Math.round(n).toLocaleString('es-ES');
 const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const toast=t=>{const el=$('#toast');el.textContent=t;el.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>el.style.display='none',2600)};
-function ask(t,yes,label='Confirmar'){$('#dlg-t').textContent=t;$('#dlg-y').textContent=label;$('#dlg').style.display='flex';$('#dlg-y').onclick=()=>{$('#dlg').style.display='none';yes()}}
+function ask(t,yes,label='Confirmar',no='Cancelar',cls='btn d'){$('#dlg-t').textContent=t;$('#dlg-y').textContent=label;$('#dlg-y').className=cls;$('#dlg-n').textContent=no;$('#dlg').style.display='flex';$('#dlg-y').onclick=()=>{$('#dlg').style.display='none';yes()}}
 $('#dlg-n').addEventListener('click',()=>$('#dlg').style.display='none');
 
 /* ---------- datos (Supabase, con caché y cola sin conexión) ---------- */
@@ -631,6 +632,13 @@ async function renderTeam(){const el=$('#fat-team');if(!el)return;if(!profile||p
  el.innerHTML=`<div class="card"><h2>Fatiga de tus atletas</h2><p class="sub">Ordenados de más a menos cansados. Toca uno para ver el detalle.</p><div class="fsigs">${rows.map(({a,F,top})=>{const c=F.dl?LVC.b:F.lv?LVC[F.lv]:'var(--mut)';const lab=F.dl?'En descarga':F.lv?FLV[F.lv][0]+' · '+F.score:'Faltan datos';
   return `<button class="fsig fwho" data-fwho="${esc(a.id)}"${a.id===uid?' aria-current="true"':''}><span class="fdot" style="background:${c}"></span><div><b>${esc(a.id===me.id?(a.name||'Yo')+' (yo)':(a.name||a.email||'Atleta'))}</b><small><span style="color:${c};font-weight:700">${lab}</span>${top&&F.lv&&!F.dl?' · '+top.t:''}</small></div></button>`}).join('')}</div></div>`}
 /* datos del Apple Watch con un Atajo de iPhone: ?reloj=1&sueno=7.2&hrv=55&fcr=52&pasos=9000 */
+/* aviso al abrir la app cuando aparecen señales de fatiga */
+function fatAlert(){if(!me||uid!==me.id||!S.cfg)return;const F=fatigueOf(S);if(F.dl||!F.lv)return;
+ const k=LS+'_fatal',prev=JSON.parse(localStorage.getItem(k)||'{}'),t=today(),rank={g:0,y:1,r:2};
+ const due=F.lv==='r'?prev.d!==t||prev.lv!=='r':F.lv==='y'?(rank[prev.lv]||0)<1||!prev.d||prev.d<=addD(t,-3):false;
+ localStorage.setItem(k,JSON.stringify(F.lv==='g'?{lv:'g',d:t}:due?{lv:F.lv,d:t}:prev));if(!due)return;
+ const top=F.sig.filter(x=>x.sev!=null&&x.sev>=.5).sort((a,b)=>b.sev-a.sev).slice(0,3).map(x=>'· '+x.t).join('\n');
+ ask(`${F.lv==='r'?'⚠️':'🟡'} ${FLV[F.lv][0]} (${F.score}/100)\n\n${FLV[F.lv][1]}${top?'\n\nSeñales:\n'+top:''}`,()=>{show('prog');setTimeout(()=>{const e=$('#fat');if(e)e.scrollIntoView({behavior:'smooth'})},200)},'Ver detalle','Cerrar','btn')}
 async function watchImport(){const q=new URLSearchParams(location.search);if(!q.has('reloj')||!me||uid!==me.id)return;
  const date=/^\d{4}-\d{2}-\d{2}$/.test(q.get('fecha')||'')?q.get('fecha'):today();const v=k=>{const x=num(q.get(k));return x==null?null:x};
  const D=clone(S.days[date]||{date,type:suggestType(date),done:[]});const got=[];
@@ -1212,6 +1220,7 @@ async function start2(user){
  await loadAthletes();
  const last=localStorage.getItem(LS+'_who');await switchTo(profile.role==='coach'&&last&&athletes.some(a=>a.id===last)&&!location.search.includes('reloj')?last:user.id);
  await watchImport();
+ setTimeout(fatAlert,1200);
 }
 /* pantalla de acceso */
 let authMode='in';
