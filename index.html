@@ -211,7 +211,7 @@ td.n{white-space:nowrap}
   </div>
  </section>
  <section id="v-plan" hidden>
-  <div id="coachbox"></div>
+  <div id="tplbox"></div><div id="coachbox"></div>
   <div class="card">
    <h2>Temporada</h2>
    <p class="sub">El plan se organiza en bloques consecutivos. Cada sesión guarda los ejercicios tal como estaban, así que cambiar el plan nunca borra semanas anteriores.</p>
@@ -527,6 +527,22 @@ function importText(txt){let j;try{j=JSON.parse(txt)}catch(e){toast('El texto no
 /* ---------- plan (editor) ---------- */
 let ed=null,edB=0,dirty=false;
 function startEdit(){ed=clone(S.cfg);dirty=false;const cb=blockRanges().findIndex(r=>{const w=weekOf(today());return w>=r.from&&w<=r.to});edB=cb<0?ed.blocks.length-1:cb}
+
+const X=(id,n,m,s,a,b,r=1)=>({id,n,m,s,r:[a,b,r],nt:''});
+const TPL={
+ tp:{n:'Torso / Pierna (4 días)',days:[
+  {id:'torsoA',n:'Torso A',ex:[X('t_pbanca','Press banca','Pecho',3,6,8),X('t_remo','Remo con barra','Espalda',3,8,10),X('t_pmil','Press militar','Hombro',3,8,10),X('t_jalon','Jalón al pecho','Espalda',3,10,12),X('t_curl','Curl con barra','Bíceps',2,10,12),X('t_tri','Extensión de tríceps en polea','Tríceps',2,10,12)]},
+  {id:'piernaA',n:'Pierna A',ex:[X('p_sent','Sentadilla','Cuádriceps',3,6,8),X('p_rdl','Peso muerto rumano','Femoral',3,8,10),X('p_prensa','Prensa','Cuádriceps',3,10,12),X('p_curlf','Curl femoral','Femoral',3,10,12),X('p_gem','Gemelo de pie','Gemelo',3,12,15)]},
+  {id:'torsoB',n:'Torso B',ex:[X('t_pinc','Press inclinado mancuernas','Pecho',3,8,10),X('t_dom','Dominadas','Espalda',3,6,10),X('t_rmanc','Remo con mancuerna','Espalda',3,10,12),X('t_elev','Elevaciones laterales','Hombro',3,12,15),X('t_curlm','Curl martillo','Bíceps',2,10,12),X('t_fondos','Fondos','Tríceps',2,8,12)]},
+  {id:'piernaB',n:'Pierna B',ex:[X('p_hip','Hip thrust','Glúteo',3,8,10),X('p_zanc','Zancadas','Cuádriceps',3,10,12),X('p_ext','Extensión de cuádriceps','Cuádriceps',3,12,15),X('p_curls','Curl femoral sentado','Femoral',3,10,12),X('p_abd','Crunch abdominal','Abdomen',3,12,15)]}]},
+ ppl:{n:'Push / Pull / Legs (3 días)',days:[
+  {id:'push',n:'Push',ex:[X('pu_banca','Press banca','Pecho',3,6,8),X('pu_pinc','Press inclinado mancuernas','Pecho',3,8,10),X('pu_pmil','Press militar','Hombro',3,8,10),X('pu_elev','Elevaciones laterales','Hombro',3,12,15),X('pu_tri','Extensión de tríceps en polea','Tríceps',3,10,12)]},
+  {id:'pull',n:'Pull',ex:[X('pl_dom','Dominadas','Espalda',3,6,10),X('pl_remo','Remo con barra','Espalda',3,8,10),X('pl_jalon','Jalón al pecho','Espalda',3,10,12),X('pl_face','Face pull','Hombro',3,12,15),X('pl_curl','Curl con barra','Bíceps',3,10,12)]},
+  {id:'legs',n:'Legs',ex:[X('lg_sent','Sentadilla','Cuádriceps',3,6,8),X('lg_rdl','Peso muerto rumano','Femoral',3,8,10),X('lg_prensa','Prensa','Cuádriceps',3,10,12),X('lg_curlf','Curl femoral','Femoral',3,10,12),X('lg_gem','Gemelo de pie','Gemelo',3,12,15)]}]},
+ fb:{n:'Full body (3 días)',days:[
+  {id:'fbA',n:'Full body A',ex:[X('fa_sent','Sentadilla','Cuádriceps',3,6,8),X('fa_banca','Press banca','Pecho',3,6,8),X('fa_remo','Remo con barra','Espalda',3,8,10),X('fa_elev','Elevaciones laterales','Hombro',2,12,15),X('fa_curl','Curl con barra','Bíceps',2,10,12)]},
+  {id:'fbB',n:'Full body B',ex:[X('fb_rdl','Peso muerto rumano','Femoral',3,8,10),X('fb_pmil','Press militar','Hombro',3,8,10),X('fb_dom','Dominadas','Espalda',3,6,10),X('fb_zanc','Zancadas','Cuádriceps',2,10,12),X('fb_tri','Extensión de tríceps en polea','Tríceps',2,10,12)]},
+  {id:'fbC',n:'Full body C',ex:[X('fc_prensa','Prensa','Cuádriceps',3,10,12),X('fc_pinc','Press inclinado mancuernas','Pecho',3,8,10),X('fc_jalon','Jalón al pecho','Espalda',3,10,12),X('fc_hip','Hip thrust','Glúteo',3,8,10),X('fc_abd','Crunch abdominal','Abdomen',3,12,15)]}]}};
 function renderPlan(){
  if(!ed)startEdit();
  $('#p-start').value=ed.start;$('#p-total').value=ed.total;
@@ -537,6 +553,7 @@ function renderPlan(){
  <div class="pg">${ts?`<label class="f">TS reps mín<input inputmode="numeric" data-p="${k}ts.0" value="${e.ts[0]}"></label><label class="f">TS reps máx<input inputmode="numeric" data-p="${k}ts.1" value="${e.ts[1]}"></label><label class="f">TS RIR<input inputmode="numeric" data-p="${k}ts.2" value="${e.ts[2]}"></label><label class="f">Nº back off<input inputmode="numeric" data-p="${k}boN" value="${e.boN||0}"></label><label class="f">BO reps mín<input inputmode="numeric" data-p="${k}bo.0" value="${(e.bo||e.ts)[0]}"></label><label class="f">BO reps máx<input inputmode="numeric" data-p="${k}bo.1" value="${(e.bo||e.ts)[1]}"></label><label class="f">BO RIR<input inputmode="numeric" data-p="${k}bo.2" value="${(e.bo||e.ts)[2]}"></label>`:`<label class="f">Series<input inputmode="numeric" data-p="${k}s" value="${e.s}"></label><label class="f">Reps mín<input inputmode="numeric" data-p="${k}r.0" value="${e.r[0]}"></label><label class="f">Reps máx (0 = fallo)<input inputmode="numeric" data-p="${k}r.1" value="${e.r[1]}"></label><label class="f">RIR<input inputmode="numeric" data-p="${k}r.2" value="${e.r[2]}"></label>`}</div>
  <input class="adj" data-p="${k}nt" value="${esc(e.nt||'')}" placeholder="Notas técnicas" aria-label="Notas técnicas"></div>`}).join('')+`<button class="btn s" data-a="xadd" data-di="${di}">+ Añadir ejercicio a ${esc(d.n)}</button>`).join('')+`<div style="margin-top:18px"><button class="btn s" data-a="dadd">+ Añadir día</button></div>`;
  renderPlanSave();renderNutriEd();
+ $('#tplbox').innerHTML=`<div class="card"><h2>Plantillas</h2><p class="sub">Si no quieres empezar de cero, carga una rutina genérica en ${esc(b.n)} y cámbiala a tu gusto. Sustituye los días de este bloque; lo que ya tengas registrado no se pierde.</p><div class="row">${Object.entries(TPL).map(([k,t])=>`<button class="btn s" data-tpl="${k}">${esc(t.n)}</button>`).join('')}</div></div>`;
  $('#coachbox').innerHTML=profile&&profile.role==='coach'&&uid!==me.id?'<div class="card"><h2>Plan de este atleta</h2><p class="sub">Puedes copiarle tu plan de entreno como punto de partida y luego ajustarlo aquí abajo. La dieta y la terapia se editan más abajo, en su propia sección.</p><button class="btn" id="copy-plan">Copiar mi plan de entreno</button></div>':'';
 }
 function renderPlanSave(){$('#p-save').innerHTML=dirty?`<span class="dirty" style="color:var(--or)">Cambios sin guardar</span><div class="row"><button class="btn s" id="p-undo" style="background:transparent;color:var(--bg);border-color:#fff6">Descartar</button><button class="btn" id="p-ok">Guardar plan</button></div>`:`<span style="font-size:14px">El plan está guardado.</span>`}
@@ -899,7 +916,8 @@ $('#auth').addEventListener('submit',async ev=>{ev.preventDefault();const v=id=>
  finally{btn.disabled=false}});
 async function logout(){await sb.auth.signOut();location.reload()}
 document.addEventListener('change',async ev=>{if(ev.target.id!=='share-t')return;const v=ev.target.checked;const{error}=await sb.from('profiles').update({share:v}).eq('id',me.id);if(error){toast('No se pudo cambiar: '+error.message);ev.target.checked=!v;return}profile.share=v;toast(v?'Tu coach puede ver tus datos':'Tus datos ahora son privados');renderTab()});
-document.addEventListener('click',ev=>{if(ev.target.id==='go-plan'){const b=document.querySelector('nav [data-t="plan"]')||document.querySelector('[data-t="plan"]');if(b)b.click();return}if(ev.target.id==='logout')ask('¿Cerrar sesión en este dispositivo?',logout,'Cerrar sesión');if(ev.target.id==='copy-plan')copyPlan()});
+document.addEventListener('click',ev=>{const tp=ev.target.closest('[data-tpl]');if(tp){const t=TPL[tp.dataset.tpl];ask(`¿Cargar la plantilla ${t.n}? Sustituye los días de este bloque (tus sesiones guardadas se mantienen).`,()=>{ed.blocks[edB].days=clone(t.days);mark();renderPlan();toast('Plantilla cargada: revisa y pulsa Guardar plan')},'Cargar');return}
+if(ev.target.id==='go-plan'){const b=document.querySelector('nav [data-t="plan"]')||document.querySelector('[data-t="plan"]');if(b)b.click();return}if(ev.target.id==='logout')ask('¿Cerrar sesión en este dispositivo?',logout,'Cerrar sesión');if(ev.target.id==='copy-plan')copyPlan()});
 async function copyPlan(){if(!profile||profile.role!=='coach'||uid===me.id)return;
  const{data}=await sb.from('docs').select('data').match({user_id:me.id,col:'config',id:'main'}).maybeSingle();if(!data){toast('Primero guarda tu propio plan');return}
  ask('¿Copiar tu plan de entreno a este atleta? Se sustituyen sus bloques y sesiones; su dieta y terapia no se tocan, y su historial se conserva.',async()=>{const c=clone(S.cfg);c.blocks=clone(data.data.blocks);c.start=c.start||today();await saveCfg(c);ed=null;refresh();toast('Plan copiado')},'Copiar')}
