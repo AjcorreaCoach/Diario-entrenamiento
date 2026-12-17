@@ -116,6 +116,8 @@ td.n{white-space:nowrap}
 .meat{margin-top:12px;font-size:13px;opacity:.9}.meat .t{height:6px;background:#ffffff22;border-radius:3px;margin-top:5px;overflow:hidden}.meat .t i{display:block;height:100%;background:linear-gradient(90deg,#8b5cf6,#c4b5fd);border-radius:3px}
 .mch{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.mch span{font:600 12px Inter;background:var(--field);border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--ink)}.mch span.k{background:linear-gradient(135deg,#8b5cf6,#5b3bb8);color:#fff;border-color:transparent}.mch span i{width:7px;height:7px;border-radius:50%;display:inline-block;margin-inline-end:4px;vertical-align:1px}
 .al{border-inline-start:4px solid;border-radius:10px;padding:8px 12px;margin-top:8px;font-size:14px}.al b{display:block;font:700 15px Outfit}.al span{color:var(--ink);opacity:.85}
+.swl{display:grid;gap:6px}.sw{border:1px solid var(--line);border-radius:12px;padding:9px 12px;background:var(--field);display:grid;gap:2px}.sw b{font:600 15px Outfit}.sw small{font-size:12px;font-weight:600}.sw small.u{color:var(--up)}.sw small.d{color:var(--ord)}.sw .opt{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ord);font-weight:700}
+.mpick{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:4px 10px;font:500 13px Inter;cursor:pointer;min-height:32px}
 .mwarn{font-size:12px;color:var(--ord);margin-top:4px}
 .calc textarea{width:100%}.calc .res{margin-top:8px}
 .dirty{color:var(--ord);font-weight:600;font-size:14px}
@@ -641,6 +643,44 @@ function insAlerts(x){const ga=num(x.ga),gd=num(x.gd),u=num(x.u);const out=[];
  if(u!=null&&pu!=null&&u>pu&&x.t!=='Lenta')out.push(alrt('y',u+' UI','Más unidades que tu pauta ('+pu+' UI).'));
  if(x.t!=='Lenta'&&u!=null&&num(x.c)==null)out.push(alrt('b','Apunta los carbos','Anota los gramos de carbohidratos que tomas con la dosis.'));
  return out.join('')}
+
+/* intercambios */
+const SKIPF=/^(map|creatina|citrulina|beta alanina|sal|ciclodextrina|fruta|vegetales|verduras|cereales|aceite|carne roja grasa)$/;
+function fGroup(f){const kp=f[2]*4,kc=f[3]*4,kg=f[4]*9,t=kp+kc+kg;if(!t)return null;return kp/t>=.5?'p':kc/t>=.5?'c':kg/t>=.5?'g':null}
+const fName=f=>f[0].charAt(0).toUpperCase()+f[0].slice(1);
+const qtyTxt=(f,q)=>f[5]?(Math.round(q*2)/2).toLocaleString('es-ES')+' ud':Math.round(q/5)*5+' g';
+const qMac=(f,q)=>{const fac=f[5]?q:q/100;return{k:f[1]*fac,p:f[2]*fac,c:f[3]*fac,g:f[4]*fac,miss:[]}};
+const roundQ=(f,q)=>f[5]?Math.round(q*2)/2:Math.round(q/5)*5;
+const GN={p:'proteína',c:'carbohidratos',g:'grasa'};
+function swapHTML(txt){if(!txt.trim())return '';const x=parseItem(txt);if(!x.ok)return '<p class="mwarn">Escríbelo con cantidad y alimento, por ejemplo "75 gr arroz" o "2 huevos". Si no lo reconozco, añádelo en Plan → Alimentos.</p>';
+ const it=txt.trim().replace(/^hasta\s+/i,'');const m=it.match(/^(\d+(?:[.,]\d+)?)\s*(kg|gr|g|ml|ud|uds|unidades?)?\.?\s+(?:de\s+)?(.*)$/i);const f=findFood(m[3]);const gk=fGroup(f);
+ if(!gk)return '<p class="mwarn">Este alimento no tiene macros para comparar.</p>';
+ const base={k:x.k,p:x.p,c:x.c,g:x.g};const key=base[gk];
+ const opts=foods().filter(o=>o!==f&&!SKIPF.test(nrm(o[0]))&&fGroup(o)===gk&&o[gk==='p'?2:gk==='c'?3:4]>0).map(o=>{const per=o[gk==='p'?2:gk==='c'?3:4];const q=roundQ(o,key/per*(o[5]?1:100));return{o,q,m:qMac(o,q)}}).filter(r=>r.q>0).sort((a,b)=>Math.abs(a.m.k-base.k)-Math.abs(b.m.k-base.k));
+ return `<p class="sub" style="margin:8px 0 4px">Equivalentes en <b>${GN[gk]}</b> a ${esc(it)} (${f0(base.k)} kcal · P ${f0(base.p)} · C ${f0(base.c)} · G ${f0(base.g)}):</p>
+ <div class="swl">${opts.map(r=>{const d=r.m.k-base.k;return `<div class="sw"><b>${qtyTxt(r.o,r.q)} ${esc(fName(r.o))}</b>${macChips(r.m)}<small class="${Math.abs(d)<=40?'u':'d'}">${d>=0?'+':''}${f0(d)} kcal</small></div>`}).join('')||'<p class="empty">No tengo otros alimentos de ese grupo.</p>'}</div>`}
+function comboHTML(P,C,G){if(P==null&&C==null&&G==null)return '';P=P||0;C=C||0;G=G||0;
+ const fs=foods().filter(o=>!SKIPF.test(nrm(o[0])));const by=k=>fs.filter(o=>fGroup(o)===k);
+ const pl=by('p').filter(o=>!/whey|casein|ternera/.test(nrm(o[0]))),cl=by('c').filter(o=>!/frutos rojos|manzana|platano/.test(nrm(o[0]))),gl=by('g');
+ const res=[];const n=Math.min(6,Math.max(pl.length,cl.length));
+ for(let i=0;i<n;i++){const pf=pl[i%pl.length],cf=C>0?cl[(i*2)%cl.length]:null,gf=gl[i%gl.length];
+  let qc=cf?roundQ(cf,C/cf[3]*(cf[5]?1:100)):0;const mc=cf?qMac(cf,qc):{k:0,p:0,c:0,g:0};
+  let qp=pf?roundQ(pf,Math.max(0,P-mc.p)/pf[2]*(pf[5]?1:100)):0;const mp=pf?qMac(pf,qp):{k:0,p:0,c:0,g:0};
+  const gr=G-mc.g-mp.g;let qg=gf&&gr>2?roundQ(gf,gr/gf[4]*(gf[5]?1:100)):0;const mg=qg?qMac(gf,qg):{k:0,p:0,c:0,g:0};
+  const tot=sumM([mc,mp,mg].map(x=>({...x,miss:[]})));const parts=[qp>0?qtyTxt(pf,qp)+' '+fName(pf):'',qc>0?qtyTxt(cf,qc)+' '+fName(cf):'',qg>0?qtyTxt(gf,qg)+' '+fName(gf):''].filter(Boolean);
+  const key=parts.join('|');if(parts.length&&!res.some(r=>r.key===key))res.push({key,parts,tot})}
+ const tk=P*4+C*4+G*9;
+ return `<p class="sub" style="margin:8px 0 4px">Objetivo: ${f0(tk)} kcal · P ${f0(P)} · C ${f0(C)} · G ${f0(G)}</p><div class="swl">${res.map((r,i)=>`<div class="sw"><span class="opt">Opción ${i+1}</span><b>${r.parts.map(esc).join(' + ')}</b>${macChips(r.tot)}<small class="${Math.abs(r.tot.k-tk)<=50?'u':'d'}">${r.tot.k-tk>=0?'+':''}${f0(r.tot.k-tk)} kcal</small></div>`).join('')}</div>`}
+let swTxt='',swMode='food',swM={p:'',c:'',g:''};
+function swapCard(type){const meals=nutri().meals[type]||[];
+ return `<div class="card"><h2>Intercambios de alimentos</h2><p class="sub">Cambia un alimento por otro equivalente o busca opciones de comida que cuadren con tus macros. Pesos en crudo.</p>
+ <div class="chips" id="sw-mode"><button class="chip" data-swm="food" aria-pressed="${swMode==='food'}">Cambiar un alimento</button><button class="chip" data-swm="mac" aria-pressed="${swMode==='mac'}">Por macros</button></div>
+ ${swMode==='food'?`<label class="f">Alimento y cantidad<input id="sw-in" value="${esc(swTxt)}" placeholder="p. ej. 75 gr arroz"></label>
+  ${meals.length?`<div class="mch" style="margin-top:8px">${[...new Set(meals.flatMap(([,it])=>it).filter(t=>parseItem(t).ok&&!SKIPF.test(nrm((findFood(t.replace(/^\d+\S*\s+(gr|g|ml)?\s*/i,''))||[''])[0]))))].slice(0,14).map(t=>`<button class="mpick" data-swi="${esc(t)}">${esc(t.split(/\s+o\s+(?=\d)/i)[0])}</button>`).join('')}</div>`:''}
+  <div id="sw-out">${swapHTML(swTxt)}</div>`
+ :`${meals.length?`<label class="f">Usar los macros de una comida<select id="sw-meal"><option value="">Elige una comida…</option>${meals.map(([n,it],i)=>`<option value="${i}">${esc(n)}</option>`).join('')}</select></label>`:''}
+  <div class="row" style="margin-top:8px"><label class="f">Proteína (g)<input inputmode="decimal" data-swmac="p" value="${esc(swM.p)}" style="width:6.5em"></label><label class="f">Carbos (g)<input inputmode="decimal" data-swmac="c" value="${esc(swM.c)}" style="width:6.5em"></label><label class="f">Grasas (g)<input inputmode="decimal" data-swmac="g" value="${esc(swM.g)}" style="width:6.5em"></label></div>
+  <div id="sw-out">${comboHTML(num(swM.p),num(swM.c),num(swM.g))}</div>`}</div>`}
 let dd={date:today()};let dayDraft=null;let calcTxt='';
 function calcOut(){const ls=calcTxt.split('\n').map(x=>x.trim()).filter(Boolean);if(!ls.length)return '';const m=macros(ls);return macChips(m)+(m.miss.length?`<div class="mwarn">No reconozco: ${esc(m.miss.join(', '))}. Añádelos en Plan → Alimentos.</div>`:'')}
 const sessOn=date=>sessList().filter(s=>s.date===date);
@@ -676,6 +716,7 @@ function renderDay(){
   ${s.k==='meal'?`<details class="nt calc"><summary>Calculadora de alimentos</summary><p class="sub" style="margin-top:6px">Escribe un alimento por línea con su cantidad, por ejemplo "150 gr pollo" o "2 huevos". Pesos en crudo.</p><textarea id="calc-in" rows="4" placeholder="150 gr pollo&#10;100 gr arroz&#10;2 huevos">${esc(calcTxt)}</textarea><div class="res" id="calc-out">${calcOut()}</div></details>`:''}
   ${s.k==='meal'?`<label class="f" style="margin-top:8px">Cambios o extras fuera de dieta<input data-f="off" value="${esc(D.off??'')}" placeholder="p. ej. cambié el arroz por patata"></label>`:''}
   ${s.k==='prot'&&prot().notes?`<details class="nt"><summary>Notas del protocolo</summary><p>${esc(prot().notes)}</p></details>`:''}</div>`}).join('')}
+${swapCard(D.type)}
  <div class="card"><h2>Glucemias</h2><p class="sub">Glucosa en mg/dL. En días High: ayunas, antes de entrenar, antes de la comida post y antes de la 2ª comida post.</p>
   <div class="row">${fld('g.ay','Ayunas',g.ay,'mg/dL')}${fld('g.pre','Pre entreno',g.pre,'mg/dL')}${fld('g.p1','Pre comida post',g.p1,'mg/dL')}${fld('g.p2','Pre 2ª post',g.p2,'mg/dL')}${fld('g.ot','Otra',g.ot,'mg/dL')}</div>
   <div id="al-g">${gluAlerts(D)}</div></div>
@@ -709,6 +750,8 @@ function renderLabs(){
 }
 $('#v-day').addEventListener('click',async ev=>{
  const t=ev.target.closest('[data-type]');if(t){dayDraft._t=1;dayDraft.type=t.dataset.type;dayDraft.done=dayDraft.done.filter(id=>!id.startsWith('meal:')&&!id.startsWith('prot:'));renderDay();return}
+ const swm=ev.target.closest('[data-swm]');if(swm){swMode=swm.dataset.swm;const c=swm.closest('.card');c.outerHTML=swapCard(dayDraft.type);return}
+ const swi=ev.target.closest('[data-swi]');if(swi){swTxt=swi.dataset.swi.split(/\s+o\s+(?=\d)/i)[0];$('#sw-in').value=swTxt;$('#sw-out').innerHTML=swapHTML(swTxt);return}
  if(ev.target.id==='ins-add'){dayDraft._t=1;const pl=prot().items.find(y=>/insulina/i.test(y[0]));dayDraft.ins.push({h:new Date().toTimeString().slice(0,5),t:'Rápida',u:pl?String(num((pl[1].match(/[\d.,]+/)||[])[0])??''):''});renderDay();return}
  const idl=ev.target.dataset.insdel;if(idl!=null){dayDraft._t=1;dayDraft.ins.splice(+idl,1);renderDay();return}
  if(ev.target.id==='lab-new'){const l=S.labs[dd.date]||{v:{}};$('#lab-form').innerHTML=`<div class="pg">${LABS.map(([k,n,u])=>`<label class="f">${n} (${u})<input inputmode="decimal" data-lab="${k}" value="${esc(l.v[k]??'')}"></label>`).join('')}</div><label class="f" style="margin-top:8px">Notas<input data-lab="_n" value="${esc(l.n??'')}"></label><div class="row" style="margin-top:8px"><button class="btn" id="lab-save">Guardar analítica</button></div>`;return}
@@ -722,12 +765,13 @@ $('#v-day').addEventListener('click',async ev=>{
 $('#v-day').addEventListener('change',ev=>{
  const t=ev.target;
  if(t.id==='d-date'){dd.date=t.value||today();dayDraft=null;renderDay();return}
+ if(t.id==='sw-meal'){const ml=(nutri().meals[dayDraft.type]||[])[+t.value];if(ml){const m=macros(ml[1]);swM={p:String(Math.round(m.p)),c:String(Math.round(m.c)),g:String(Math.round(m.g))};const c=t.closest('.card');c.outerHTML=swapCard(dayDraft.type);const sel=$('#sw-meal');if(sel)sel.value=t.value}return}
  if(t.dataset.ins){const[i,k]=t.dataset.ins.split('.');dayDraft._t=1;dayDraft.ins[+i][k]=t.value;const el=$('#al-ins-'+i);if(el)el.innerHTML=insAlerts(dayDraft.ins[+i]);return}
  if(t.id==='t-show'){showT=t.checked;try{localStorage.setItem(LS+'_t',showT?'1':'0')}catch(e){}renderDay();return}
  if(t.dataset.ck){dayDraft._t=1;const id=t.dataset.ck;dayDraft.done=dayDraft.done.filter(x=>x!==id);if(t.checked)dayDraft.done.push(id);
   const card=t.closest('.card');const all=card.querySelectorAll('[data-ck]');card.querySelector('.pres').textContent=`${[...all].filter(x=>x.checked).length}/${all.length}`;if(id.startsWith('meal:')){const ms=dayModel(dd.date,dayDraft.type)[0].items;const mc=card.querySelector('.mac');if(mc)mc.outerHTML=macCard(sumM(ms.map(i=>i.mac)),'Plan '+TYPES[dayDraft.type]+' day',sumM(ms.filter(i=>dayDraft.done.includes(i.id)).map(i=>i.mac)))}}
 });
-$('#v-day').addEventListener('input',ev=>{if(ev.target.id==='calc-in'){calcTxt=ev.target.value;$('#calc-out').innerHTML=calcOut();return}const ii=ev.target.dataset.ins;if(ii){const[i,k]=ii.split('.');dayDraft._t=1;dayDraft.ins[+i][k]=ev.target.value.trim();const el=$('#al-ins-'+i);if(el)el.innerHTML=insAlerts(dayDraft.ins[+i]);return}const f=ev.target.dataset.f;if(!f)return;dayDraft._t=1;const p=f.split('.');if(p.length===2)dayDraft[p[0]][p[1]]=ev.target.value.trim();else dayDraft[f]=ev.target.value;if(p[0]==='g')$('#al-g').innerHTML=gluAlerts(dayDraft);if(p[0]==='ta')$('#al-ta').innerHTML=taAlerts(dayDraft)});
+$('#v-day').addEventListener('input',ev=>{if(ev.target.id==='sw-in'){swTxt=ev.target.value;$('#sw-out').innerHTML=swapHTML(swTxt);return}if(ev.target.dataset.swmac){swM[ev.target.dataset.swmac]=ev.target.value;$('#sw-out').innerHTML=comboHTML(num(swM.p),num(swM.c),num(swM.g));return}if(ev.target.id==='calc-in'){calcTxt=ev.target.value;$('#calc-out').innerHTML=calcOut();return}const ii=ev.target.dataset.ins;if(ii){const[i,k]=ii.split('.');dayDraft._t=1;dayDraft.ins[+i][k]=ev.target.value.trim();const el=$('#al-ins-'+i);if(el)el.innerHTML=insAlerts(dayDraft.ins[+i]);return}const f=ev.target.dataset.f;if(!f)return;dayDraft._t=1;const p=f.split('.');if(p.length===2)dayDraft[p[0]][p[1]]=ev.target.value.trim();else dayDraft[f]=ev.target.value;if(p[0]==='g')$('#al-g').innerHTML=gluAlerts(dayDraft);if(p[0]==='ta')$('#al-ta').innerHTML=taAlerts(dayDraft)});
 async function saveDay(id,o){S.days[id]=o;lsSave();return put('days/'+id,o)}
 async function saveLab(id,o){S.labs[id]=o;lsSave();return put('labs/'+id,o)}
 
