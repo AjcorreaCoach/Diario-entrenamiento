@@ -301,7 +301,7 @@ function ask(t,yes,label='Confirmar'){$('#dlg-t').textContent=t;$('#dlg-y').text
 $('#dlg-n').addEventListener('click',()=>$('#dlg').style.display='none');
 
 /* ---------- datos (Supabase, con caché y cola sin conexión) ---------- */
-const defCfg=(full)=>({start:full?'2026-12-14':ds(new Date()),total:20,blocks:[{id:'b1',n:'Bloque 1',w:12,days:clone(DEF_DAYS)}],nutri:full?clone(DEF_NUTRI):{meals:{low:[],high:[],rest:[]},sup:[],steps:{low:10000,high:10000,rest:15000},map:{}},prot:full?clone(DEF_PROT):{items:[],notes:''}});
+const defCfg=(full)=>({start:full?'2026-12-14':ds(new Date()),total:20,blocks:[{id:'b1',n:'Bloque 1',w:full?12:20,days:full?clone(DEF_DAYS):[{id:'d1',n:'Día 1',ex:[]}]}],nutri:full?clone(DEF_NUTRI):{meals:{low:[],high:[],rest:[]},sup:[],steps:{low:10000,high:10000,rest:15000},map:{}},prot:full?clone(DEF_PROT):{items:[],notes:''}});
 const S={sessions:{},body:{},days:{},labs:{},cfg:null};let sb=null,me=null,profile=null,uid=null,athletes=[],mode='local',lastErr='';
 const LS='ajc_diario';
 const lsKey=()=>LS+'_'+(uid||'x');
@@ -369,6 +369,7 @@ function renderLog(){
  renderDays();const day=curDay();
  if(!day){$('#exs').innerHTML='<p class="empty">Elige la sesión que has hecho.</p>';$('#tot').innerHTML='';return}
  const saved=S.sessions[sid()];
+ if(!day.ex.length){$('#exs').innerHTML='<div class="card"><h2>Crea tu rutina</h2><p class="sub">Tu plan está en blanco. Ve a la pestaña <b>Plan</b>, pon nombre a tus días (Push, Pull, Pierna…) y añade tus ejercicios con sus series y repeticiones. Después vuelve aquí para apuntar cada entreno.</p><button class="btn" id="go-plan">Ir a Plan</button></div>';$('#tot').innerHTML='';return}
  $('#exs').innerHTML=(saved?'<p class="note">Ya tienes esta sesión guardada en esta fecha. Lo que cambies sustituye a la anterior.</p>':'')+day.ex.map(e=>{
   const d=draft.ex[e.id]||{};const prev=prevFor(e.id,cur.date,saved);const sl=slots(e);const pset=prev?exSets(prev.s,e.id):[];
   const lastAdj=prev&&prev.s.ex[e.id].adj||'';
@@ -898,7 +899,7 @@ $('#auth').addEventListener('submit',async ev=>{ev.preventDefault();const v=id=>
  finally{btn.disabled=false}});
 async function logout(){await sb.auth.signOut();location.reload()}
 document.addEventListener('change',async ev=>{if(ev.target.id!=='share-t')return;const v=ev.target.checked;const{error}=await sb.from('profiles').update({share:v}).eq('id',me.id);if(error){toast('No se pudo cambiar: '+error.message);ev.target.checked=!v;return}profile.share=v;toast(v?'Tu coach puede ver tus datos':'Tus datos ahora son privados');renderTab()});
-document.addEventListener('click',ev=>{if(ev.target.id==='logout')ask('¿Cerrar sesión en este dispositivo?',logout,'Cerrar sesión');if(ev.target.id==='copy-plan')copyPlan()});
+document.addEventListener('click',ev=>{if(ev.target.id==='go-plan'){const b=document.querySelector('nav [data-t="plan"]')||document.querySelector('[data-t="plan"]');if(b)b.click();return}if(ev.target.id==='logout')ask('¿Cerrar sesión en este dispositivo?',logout,'Cerrar sesión');if(ev.target.id==='copy-plan')copyPlan()});
 async function copyPlan(){if(!profile||profile.role!=='coach'||uid===me.id)return;
  const{data}=await sb.from('docs').select('data').match({user_id:me.id,col:'config',id:'main'}).maybeSingle();if(!data){toast('Primero guarda tu propio plan');return}
  ask('¿Copiar tu plan de entreno a este atleta? Se sustituyen sus bloques y sesiones; su dieta y terapia no se tocan, y su historial se conserva.',async()=>{const c=clone(S.cfg);c.blocks=clone(data.data.blocks);c.start=c.start||today();await saveCfg(c);ed=null;refresh();toast('Plan copiado')},'Copiar')}
