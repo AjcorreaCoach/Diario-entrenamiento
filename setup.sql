@@ -77,3 +77,32 @@ grant usage on schema public to authenticated;
 grant select, insert, update, delete on public.docs to authenticated;
 grant select, update on public.profiles to authenticated;
 grant execute on function public.is_coach() to authenticated;
+
+-- Privacidad: cada atleta elige si su coach puede ver sus datos.
+alter table public.profiles add column if not exists share boolean not null default true;
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, email, name, role, share)
+  values (new.id, new.email, coalesce(new.raw_user_meta_data->>'name', split_part(new.email,'@',1)),
+          case when exists (select 1 from public.profiles where role = 'coach') then 'athlete' else 'coach' end,
+          coalesce((new.raw_user_meta_data->>'share')::boolean, true));
+  return new;
+end $$;
+create or replace function public.coach_can_see(uid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_coach() and exists (select 1 from public.profiles where id = uid and share);
+$$;
+grant execute on function public.coach_can_see(uuid) to authenticated;
+drop policy if exists "datos propios o coach" on public.docs;
+create policy "datos propios o coach" on public.docs for all
+  using (user_id = auth.uid() or public.coach_can_see(user_id))
+  with check (user_id = auth.uid() or public.coach_can_see(user_id));
+-- Solo la propia persona puede cambiar si comparte; el rol solo lo cambia el coach.
+create or replace function public.keep_role() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.role <> old.role and not public.is_coach() then new.role := old.role; end if;
+  if new.share <> old.share and auth.uid() <> new.id then new.share := old.share; end if;
+  return new;
+end $$;

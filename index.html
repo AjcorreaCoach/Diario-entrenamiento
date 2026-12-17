@@ -494,7 +494,7 @@ $('#wk-days').addEventListener('click',ev=>{const b=ev.target.closest('[data-d]'
 /* ---------- historial y copias ---------- */
 function renderHist(){
  const l=sessList().reverse();
- $('#st-note').innerHTML=(mode==='db'?'Sincronizado con tu cuenta: lo ves igual en el móvil y en el ordenador.':'Sin conexión: trabajando con lo guardado en este dispositivo.'+(lastErr?' Motivo: '+esc(lastErr):''))+(me?` <button class="btn s" id="logout" style="margin-inline-start:8px">Cerrar sesión (${esc(me.email)})</button>`:'');
+ $('#st-note').innerHTML=(mode==='db'?'Sincronizado con tu cuenta: lo ves igual en el móvil y en el ordenador.':'Sin conexión: trabajando con lo guardado en este dispositivo.'+(lastErr?' Motivo: '+esc(lastErr):''))+(me&&profile&&profile.role!=='coach'&&'share' in profile?`<label class="ck" style="border:0"><input type="checkbox" id="share-t"${profile.share!==false?' checked':''}><span><b>Mi coach puede ver mis datos</b><small>${profile.share!==false?'Tu coach ve tus entrenos, dieta y salud.':'Tus datos son privados: solo los ves tú.'}</small></span></label>`:'')+(me?` <button class="btn s" id="logout" style="margin-inline-start:8px">Cerrar sesión (${esc(me.email)})</button>`:'');
  $('#hist').innerHTML=l.length?l.map(s=>{let n=0,v=0;for(const id in s.ex||{}){const st=exSets(s,id);n+=st.length;v+=vol(st)}const k=s.date+'_'+s.day;return `<div class="hist"><div><b>${esc(dayName(s))}</b> · S${weekOf(s.date)} · ${pd(s.date).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}<br><span class="tag">${n} series · ${f0(v)} kg${s.bw?' · '+f1(s.bw)+' kg peso':''}${s.notes?' · '+esc(s.notes.slice(0,80)):''}</span></div><div class="row"><button class="btn s" data-ed="${esc(k)}">Editar</button><button class="btn d" data-del="${esc(k)}">Borrar</button></div></div>`}).join(''):'<p class="empty">Todavía no hay sesiones. Empieza en Registrar.</p>';
 }
 $('#hist').addEventListener('click',ev=>{
@@ -865,7 +865,7 @@ function renderWho(){
  el.innerHTML=`<label class="f" style="color:#b9bac0">Viendo a<select id="who-sel">${[{id:me.id,name:(profile.name||'Yo')+' (yo)'},...athletes.filter(a=>a.id!==me.id)].map(a=>`<option value="${esc(a.id)}"${a.id===uid?' selected':''}>${esc(a.name||a.email)}</option>`).join('')}</select></label>`;
 }
 document.addEventListener('change',ev=>{if(ev.target.id==='who-sel'){if(tab==='plan'&&dirty){toast('Guarda o descarta antes los cambios del plan');ev.target.value=uid;return}switchTo(ev.target.value)}});
-async function loadAthletes(){if(!profile||profile.role!=='coach')return;const{data}=await sb.from('profiles').select('id,name,email,role').order('created_at');athletes=data||[]}
+async function loadAthletes(){if(!profile||profile.role!=='coach')return;const{data}=await sb.from('profiles').select('*').order('created_at');athletes=(data||[]).filter(a=>a.id===me.id||a.share!==false)}
 let started=false;
 async function start(user){try{await start2(user)}catch(e){toast('Error al iniciar: '+String(e&&(e.message||e)).slice(0,160));console.error(e)}}
 async function start2(user){
@@ -880,7 +880,7 @@ let authMode='in';
 function renderAuth(msg){
  $('#auth').hidden=false;$('#app').hidden=true;
  $('#auth-box').innerHTML=`<img src="logo.png" alt="AJ Correa Coach" class="alogo"><h1>Diario de entrenamiento</h1><p class="sub">${authMode==='up'?'Crea tu cuenta':authMode==='reset'?'Te enviaremos un enlace para cambiar la contraseña':authMode==='new'?'Escribe tu nueva contraseña':'Entra con tu cuenta'}</p>
- <form id="auth-f">${authMode==='up'?'<label class="f">Nombre<input id="a-name" autocomplete="name" required></label>':''}
+ <form id="auth-f">${authMode==='up'?'<label class="f">Nombre<input id="a-name" autocomplete="name" required></label><label class="ck" style="border:0;color:#b9bac0"><input type="checkbox" id="a-share" checked><span>Mi coach puede ver mis datos (desmárcalo si solo la usas para ti)</span></label>':''}
  ${authMode!=='new'?'<label class="f">Email<input id="a-mail" type="email" autocomplete="email" required></label>':''}
  ${authMode!=='reset'?`<label class="f">Contraseña<input id="a-pass" type="password" minlength="8" autocomplete="${authMode==='in'?'current-password':'new-password'}" required></label>`:''}
  <button class="btn" type="submit">${authMode==='up'?'Crear cuenta':authMode==='reset'?'Enviar enlace':authMode==='new'?'Guardar contraseña':'Entrar'}</button></form>
@@ -891,12 +891,13 @@ $('#auth').addEventListener('click',ev=>{const b=ev.target.closest('[data-am]');
 $('#auth').addEventListener('submit',async ev=>{ev.preventDefault();const v=id=>{const e=$(id);return e?e.value.trim():''};const btn=ev.target.querySelector('button');btn.disabled=true;let r;
  try{
   if(authMode==='in'){r=await sb.auth.signInWithPassword({email:v('#a-mail'),password:$('#a-pass').value});if(r.error)throw r.error}
-  else if(authMode==='up'){r=await sb.auth.signUp({email:v('#a-mail'),password:$('#a-pass').value,options:{data:{name:v('#a-name')},emailRedirectTo:location.origin+location.pathname}});if(r.error)throw r.error;if(!r.data.session){authMode='in';renderAuth('Cuenta creada. Revisa tu email y pulsa el enlace de confirmación; después entra aquí.');return}}
+  else if(authMode==='up'){r=await sb.auth.signUp({email:v('#a-mail'),password:$('#a-pass').value,options:{data:{name:v('#a-name'),share:$('#a-share')?$('#a-share').checked:true},emailRedirectTo:location.origin+location.pathname}});if(r.error)throw r.error;if(!r.data.session){authMode='in';renderAuth('Cuenta creada. Revisa tu email y pulsa el enlace de confirmación; después entra aquí.');return}}
   else if(authMode==='reset'){r=await sb.auth.resetPasswordForEmail(v('#a-mail'),{redirectTo:location.origin+location.pathname});if(r.error)throw r.error;renderAuth('Si el email existe, te llegará un enlace en unos minutos.');return}
   else if(authMode==='new'){r=await sb.auth.updateUser({password:$('#a-pass').value});if(r.error)throw r.error;authMode='in';const{data}=await sb.auth.getSession();if(data.session)start(data.session.user);return}
  }catch(e){const m=String(e.message||e);renderAuth(/Invalid login/i.test(m)?'Email o contraseña incorrectos.':/confirm/i.test(m)?'Confirma tu email antes de entrar (revisa la bandeja de entrada y el spam).':/registered/i.test(m)?'Ese email ya tiene cuenta. Entra o recupera la contraseña.':'No se pudo: '+m)}
  finally{btn.disabled=false}});
 async function logout(){await sb.auth.signOut();location.reload()}
+document.addEventListener('change',async ev=>{if(ev.target.id!=='share-t')return;const v=ev.target.checked;const{error}=await sb.from('profiles').update({share:v}).eq('id',me.id);if(error){toast('No se pudo cambiar: '+error.message);ev.target.checked=!v;return}profile.share=v;toast(v?'Tu coach puede ver tus datos':'Tus datos ahora son privados');renderTab()});
 document.addEventListener('click',ev=>{if(ev.target.id==='logout')ask('¿Cerrar sesión en este dispositivo?',logout,'Cerrar sesión');if(ev.target.id==='copy-plan')copyPlan()});
 async function copyPlan(){if(!profile||profile.role!=='coach'||uid===me.id)return;
  const{data}=await sb.from('docs').select('data').match({user_id:me.id,col:'config',id:'main'}).maybeSingle();if(!data){toast('Primero guarda tu propio plan');return}
