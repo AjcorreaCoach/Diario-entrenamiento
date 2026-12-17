@@ -460,12 +460,12 @@ $('#exs').addEventListener('input',ev=>{
 });
 /* ---------- frases motivadoras ---------- */
 const HY={
- set:['Well done','Nice set','Keep pushing','Strong rep work','Locked in','That\'s how it\'s done','One more down','Stay hungry','Good work','No excuses','Earn it','Keep the intensity','Solid','Grind mode','Trust the process'],
- pr:['New PR!','Stronger than last time','Level up','Progress!','Beast mode','You\'re getting stronger'],
- ex:['Exercise done','Crushed it','Next one','Done and dusted','Box ticked'],
- sess:['Session complete','Workout destroyed','Champions are made here','Great session','That\'s a wrap']};
+ set:['Well done','Nice set','Keep pushing','Locked in','That\'s how it\'s done','One more down','Stay hungry','Good work','No excuses','Earn it','Keep the intensity','Solid','Grind mode','Trust the process','Shit it','Light weight baby','Yeah buddy','Ain\'t nothing but a peanut','Every rep counts','Pain is temporary','Embrace the suck','Stay focused','Make it count','You showed up','Built different','Do the work','Hard work pays off','Own it','No shortcuts','Keep grinding','Discipline wins','Eyes on the prize','Feel the pump','Squeeze it','Control the negative','Mind-muscle connection','Stay humble, stay hungry','Dig deep','Champion mindset','Win the day','Get after it','Keep stacking reps','Nothing comes easy','Rise and grind','Push the limits','One rep at a time','Head down, work hard','Strong mind, strong body','Respect the grind','Way to go','Big set','Easy money','Let\'s go','Too easy','Stay savage'],
+ pr:['New PR!','Stronger than last time','Level up','Progress!','Beast mode','You\'re getting stronger','Better than yesterday','Growth mode','Overload achieved','Shit it','Gains incoming','Up we go','That\'s progress','Moving forward'],
+ ex:['Exercise done','Crushed it','Next one','Done and dusted','Box ticked','Destroyed','Muscle served','On to the next','Finished strong','Job done'],
+ sess:['Session complete','Workout destroyed','Champions are made here','Great session','That\'s a wrap','Another day, another win','Mission accomplished','Gym 1 · Excuses 0']};
 const hypOn=()=>localStorage.getItem(LS+'_hype')!=='0';
-const pick=a=>{let x;do x=a[Math.floor(Math.random()*a.length)];while(a.length>1&&x===pick.l);return pick.l=x};
+const pick=a=>{const k=HY_K(a);let bag=pick.b[k];if(!bag||!bag.length){bag=pick.b[k]=a.slice().sort(()=>Math.random()-.5);if(bag[bag.length-1]===pick.l)bag.unshift(bag.pop())}return pick.l=bag.pop()};pick.b={};const HY_K=a=>Object.keys(HY).find(k=>HY[k]===a)||'x';
 function hype(t,sub,big){if(!hypOn())return;const el=$('#hype');el.className='hype'+(big?' big':'');el.innerHTML=esc(t)+(sub?`<small>${esc(sub)}</small>`:'');
  requestAnimationFrame(()=>el.classList.add('on'));clearTimeout(hype.h);hype.h=setTimeout(()=>el.classList.remove('on'),big?3200:2200);
  try{if(big&&navigator.vibrate)navigator.vibrate(40)}catch(e){}}
