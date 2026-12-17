@@ -880,7 +880,7 @@ let authMode='in';
 function renderAuth(msg){
  $('#auth').hidden=false;$('#app').hidden=true;
  $('#auth-box').innerHTML=`<img src="logo.png" alt="AJ Correa Coach" class="alogo"><h1>Diario de entrenamiento</h1><p class="sub">${authMode==='up'?'Crea tu cuenta':authMode==='reset'?'Te enviaremos un enlace para cambiar la contraseña':authMode==='new'?'Escribe tu nueva contraseña':'Entra con tu cuenta'}</p>
- <form id="auth-f">${authMode==='up'?'<label class="f">Nombre<input id="a-name" autocomplete="name" required></label><label class="ck" style="border:0;color:#b9bac0"><input type="checkbox" id="a-share" checked><span>Mi coach puede ver mis datos (desmárcalo si solo la usas para ti)</span></label>':''}
+ <form id="auth-f">${authMode==='up'?'<label class="f">Nombre<input id="a-name" autocomplete="name" required></label>':''}
  ${authMode!=='new'?'<label class="f">Email<input id="a-mail" type="email" autocomplete="email" required></label>':''}
  ${authMode!=='reset'?`<label class="f">Contraseña<input id="a-pass" type="password" minlength="8" autocomplete="${authMode==='in'?'current-password':'new-password'}" required></label>`:''}
  <button class="btn" type="submit">${authMode==='up'?'Crear cuenta':authMode==='reset'?'Enviar enlace':authMode==='new'?'Guardar contraseña':'Entrar'}</button></form>
