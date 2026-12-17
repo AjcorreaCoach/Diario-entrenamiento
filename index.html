@@ -180,7 +180,7 @@ td.n{white-space:nowrap}
    <div class="card"><h2>Peso corporal</h2><p class="sub" id="bw-sub">Registra tu peso al guardar una sesión o un día.</p><svg class="ch" id="ch-bw"></svg></div>
   </div>
   <div class="grid2">
-   <div class="card"><h2>Cumplimiento de dieta</h2><p class="sub">Esta semana y comidas hechas por semana.</p><div class="bars" id="h-adh"></div></div>
+   <div class="card"><h2>Cumplimiento de dieta</h2><p class="sub">Esta semana y comidas hechas por semana.</p><div class="bars" id="h-adh"></div><h2 style="margin-top:18px">Ajustes de dieta</h2><p class="sub">Calorías y macros de cada versión de tu dieta.</p><div id="h-dv"></div></div>
    <div class="card"><h2>Pasos diarios</h2><p class="sub">Objetivo: 10.000 en días Low y High, 15.000 en Rest.</p><svg class="ch" id="ch-steps"></svg></div>
   </div>
   <div class="grid2">
@@ -624,7 +624,12 @@ function macCard(tot,title,eaten){const kp=tot.p*4,kc=tot.c*4,kg=tot.g*9,kt=kp+k
 const macChips=m=>`<span class="mch"><span class="k">${f0(m.k)} kcal</span><span><i style="background:${MC.p}"></i>P ${f0(m.p)}</span><span><i style="background:${MC.c}"></i>C ${f0(m.c)}</span><span><i style="background:${MC.g}"></i>G ${f0(m.g)}</span></span>`;
 
 const DOW=['dom','lun','mar','mie','jue','vie','sab'];
-const nutri=()=>S.cfg.nutri||DEF_NUTRI;
+/* versiones de dieta: cfg.nutri es la dieta inicial; cfg.nutriV guarda cada ajuste con su fecha de inicio */
+const nvBase=()=>Object.assign({n:'Dieta inicial'},S.cfg.nutri||DEF_NUTRI);
+const nutriVs=()=>[nvBase(),...(S.cfg.nutriV||[]).slice().sort((a,b)=>a.from<b.from?-1:a.from>b.from?1:0)];
+function nutriFor(date){let r=null;for(const v of nutriVs())if(!v.from||v.from<=date)r=v;return r||nvBase()}
+const nutri=d=>nutriFor(d||today());
+const nvName=v=>v.n||'Dieta inicial';
 const prot=()=>S.cfg.prot||DEF_PROT;
 let showT=false;try{showT=localStorage.getItem(LS+'_t')==='1'}catch(e){}
 const LABS=[['hto','Hematocrito','%',40,55],['hb','Hemoglobina','g/dL',13,17.5],['hem','Hematíes','mill/µL',4.2,5.8],['vcm','VCM','fL',80,101],['plaq','Plaquetas','mil/µL',130,450],['vpm','VPM','fL',6,11],['leu','Leucocitos','/µL',4200,11500],['linf','Linfocitos','%',20,45],['neu','Neutrófilos','%',45,75],['hba1c','HbA1c','%',4.3,6.1],['glu','Glucosa','mg/dL',74,106],['urea','Urea','mg/dL',19,49],['crea','Creatinina','mg/dL',0.7,1.3],['col','Colesterol total','mg/dL',null,200],['ldl','LDL','mg/dL',null,116],['hdl','HDL','mg/dL',40,null],['tg','Triglicéridos','mg/dL',null,150],['apob','ApoB','mg/dL',46,174],['na','Sodio','mEq/L',136,145],['k','Potasio','mEq/L',3.5,5.1],['vitd','Vitamina D','ng/mL',30,100],['bili','Bilirrubina total','mg/dL',0.3,1.2],['ast','AST (GOT)','U/L',null,34],['alt','ALT (GPT)','U/L',10,49],['ggt','GGT','U/L',null,null],['cort','Cortisol','µg/dL',5.7,22.45],['e2','Estradiol','pg/mL',null,39.8],['prl','Prolactina','ng/mL',2.1,17.7],['testo','Testosterona total','ng/dL',null,null],['psa','PSA','ng/mL',null,null],['t3t','T3 total','ng/mL',0.6,1.81],['t4l','T4 libre','ng/dL',0.89,1.76],['tsh','TSH','µUI/mL',0.55,4.78],['igf1','IGF-1','ng/mL',null,null]];
@@ -701,7 +706,7 @@ function comboHTML(P,C,G){if(P==null&&C==null&&G==null)return '';P=P||0;C=C||0;G
  const tk=P*4+C*4+G*9;const dd=(v,t)=>{const d=Math.round(v-t);return (d>0?'+':'')+d+' g'};const dl=(r)=>{const a=[['P',r.tot.p,P],['C',r.tot.c,C],['G',r.tot.g,G]].filter(x=>Math.round(x[1]-x[2])!==0);return a.length?'Diferencia: '+a.map(x=>x[0]+' '+dd(x[1],x[2])).join(' · '):'Mismos gramos de P, C y G'};
  return `<p class="sub" style="margin:8px 0 4px">Objetivo: ${f0(tk)} kcal · P ${f0(P)} · C ${f0(C)} · G ${f0(G)}. Opciones ordenadas de más a menos exactas:</p><div class="swl">${res.map((r,i)=>{const ex=Math.abs(r.tot.p-P)<=2&&Math.abs(r.tot.c-C)<=2&&Math.abs(r.tot.g-G)<=2;return `<div class="sw"><span class="opt">Opción ${i+1}${ex?' · mismos macros':''}</span><b>${r.items.map(x=>esc(qtyTxt(x.f,x.q)+' '+fName(x.f))).join(' + ')}</b>${macChips(r.tot)}<small class="${ex?'u':'d'}">${dl(r)}</small></div>`}).join('')||'<p class="empty">No encuentro combinaciones con tus alimentos.</p>'}</div>`}
 let swTxt='',swMode='food',swM={p:'',c:'',g:''},swSel='';
-function swapCard(type){const meals=nutri().meals[type]||[];
+function swapCard(type){const meals=nutri(dayDraft&&dayDraft.date).meals[type]||[];
  return `<div class="card"><h2>Intercambios de alimentos</h2><p class="sub">Cambia un alimento por otro equivalente o busca opciones de comida que cuadren con tus macros. Pesos en crudo.</p>
  <div class="chips" id="sw-mode"><button class="chip" data-swm="food" aria-pressed="${swMode==='food'}">Cambiar un alimento</button><button class="chip" data-swm="mac" aria-pressed="${swMode==='mac'}">Alternativas a una comida</button></div>
  ${swMode==='food'?`<label class="f">Alimento y cantidad<input id="sw-in" value="${esc(swTxt)}" placeholder="p. ej. 75 gr arroz"></label>
@@ -713,12 +718,12 @@ function swapCard(type){const meals=nutri().meals[type]||[];
 let dd={date:today()};let dayDraft=null;let calcTxt='';
 function calcOut(){const ls=calcTxt.split('\n').map(x=>x.trim()).filter(Boolean);if(!ls.length)return '';const m=macros(ls);return macChips(m)+(m.miss.length?`<div class="mwarn">No reconozco: ${esc(m.miss.join(', '))}. Añádelos en Plan → Alimentos.</div>`:'')}
 const sessOn=date=>sessList().filter(s=>s.date===date);
-function suggestType(date){const ss=sessOn(date);if(!ss.length)return date<=today()&&date<today()?'rest':(nutri().map[nextDayFor(date)]||'rest');return nutri().map[ss[0].day]||'high'}
+function suggestType(date){const ss=sessOn(date);if(!ss.length)return date<=today()&&date<today()?'rest':(nutri(date).map[nextDayFor(date)]||'rest');return nutri(date).map[ss[0].day]||'high'}
 function nextDayFor(date){const b=blockFor(date);const l=sessList().filter(s=>s.date<date);const ids=b.days.map(d=>d.id);if(!l.length)return ids[0];const i=ids.indexOf(l[l.length-1].day);return ids[(i+1)%ids.length]}
 function protFor(date,type){const dow=DOW[pd(date).getDay()];const ss=sessOn(date);const arms=ss.some(s=>Object.keys(s.ex||{}).some(id=>['Bíceps','Tríceps'].includes(s.ex[id].m)));const train=type!=='rest';
  return prot().items.filter(([n,d,w])=>{w=(w||'todos').toLowerCase().replace(/é/g,'e');if(w==='todos')return true;if(w==='entreno')return train;if(w==='brazos')return arms||(train&&!ss.length);if(TYPES[w])return w===type;return w.split(/[ ,]+/).includes(dow)})}
 function dayModel(date,type){
- const N=nutri();const meals=(N.meals[type]||[]);
+ const N=nutri(date);const meals=(N.meals[type]||[]);
  const sec=[{k:'meal',t:'Comidas',items:meals.map(([m,it],k)=>({id:'meal:'+m,n:m,sub:it.join(' · '),mac:macros(it),alt:k}))},
   {k:'sup',t:'Suplementación',items:N.sup.flatMap(([w,it])=>it.map(x=>({id:'sup:'+w+':'+x,n:x,sub:w})))}];
  if(showT)sec.push({k:'prot',t:'Terapia',items:protFor(date,type).map(([n,d])=>({id:'prot:'+n,n,sub:d}))});
@@ -731,7 +736,7 @@ function loadDay(){
 }
 const fld=(k,l,v,ph='',w='7em',im='decimal')=>`<label class="f">${l}<input data-f="${k}" inputmode="${im}" value="${esc(v??'')}" placeholder="${esc(ph)}" style="width:${w}"></label>`;
 function renderDay(){
- if(!dayDraft||dayDraft.date!==dd.date)loadDay();const D=dayDraft;const N=nutri();const ss=sessOn(dd.date);
+ if(!dayDraft||dayDraft.date!==dd.date)loadDay();const D=dayDraft;const N=nutri(dd.date);const ss=sessOn(dd.date);
  const secs=dayModel(dd.date,D.type);
  const g=D.g,ta=D.ta;const glo=v=>num(v)!=null&&num(v)<70;
  $('#v-day').innerHTML=`<div class="row"><label class="f">Fecha<input type="date" id="d-date" value="${dd.date}"></label>
@@ -740,7 +745,7 @@ function renderDay(){
  <div class="chips" id="d-type">${Object.keys(TYPES).map(t=>`<button class="chip" data-type="${t}" aria-pressed="${D.type===t}">${TYPES[t]} day</button>`).join('')}</div>
  ${secs.map(s=>{const done=s.items.filter(i=>D.done.includes(i.id)).length;return `<div class="card"><div class="exh"><h2>${s.t}</h2><span class="pres">${done}/${s.items.length}</span></div>
   ${s.k==='prot'?'<p class="sub">Sección privada: solo se ve cuando la activas en este dispositivo.</p>':''}
-  ${s.k==='meal'&&s.items.length?macCard(sumM(s.items.map(i=>i.mac)),'Plan '+TYPES[D.type]+' day',sumM(s.items.filter(i=>D.done.includes(i.id)).map(i=>i.mac))):''}
+  ${s.k==='meal'&&s.items.length?macCard(sumM(s.items.map(i=>i.mac)),TYPES[D.type]+' day · '+nvName(N),sumM(s.items.filter(i=>D.done.includes(i.id)).map(i=>i.mac))):''}
   ${s.items.length?s.items.map(i=>`<label class="ck"><input type="checkbox" data-ck="${esc(i.id)}"${D.done.includes(i.id)?' checked':''}><span><b>${esc(i.n)}</b><small>${esc(i.sub)}</small>${i.mac?macChips(i.mac)+(i.alt!=null?`<button class="mpick" style="margin-top:6px" data-swalt="${i.alt}">Ver alternativas con los mismos macros</button>`:'')+(i.mac.miss.length?`<span class="mwarn" style="display:block">Sin datos: ${esc(i.mac.miss.join(', '))}</span>`:''):''}</span></label>`).join(''):'<p class="empty">Nada para este día.</p>'}
   ${s.k==='meal'?`<details class="nt calc"><summary>Calculadora de alimentos</summary><p class="sub" style="margin-top:6px">Escribe un alimento por línea con su cantidad, por ejemplo "150 gr pollo" o "2 huevos". Pesos en crudo.</p><textarea id="calc-in" rows="4" placeholder="150 gr pollo&#10;100 gr arroz&#10;2 huevos">${esc(calcTxt)}</textarea><div class="res" id="calc-out">${calcOut()}</div></details>`:''}
   ${s.k==='meal'?`<label class="f" style="margin-top:8px">Cambios o extras fuera de dieta<input data-f="off" value="${esc(D.off??'')}" placeholder="p. ej. cambié el arroz por patata"></label>`:''}
@@ -780,7 +785,7 @@ function renderLabs(){
 $('#v-day').addEventListener('click',async ev=>{
  const t=ev.target.closest('[data-type]');if(t){dayDraft._t=1;dayDraft.type=t.dataset.type;dayDraft.done=dayDraft.done.filter(id=>!id.startsWith('meal:')&&!id.startsWith('prot:'));renderDay();return}
  const swm=ev.target.closest('[data-swm]');if(swm){swMode=swm.dataset.swm;const c=swm.closest('.card');c.outerHTML=swapCard(dayDraft.type);return}
- const swa=ev.target.closest('[data-swalt]');if(swa){ev.preventDefault();swMode='mac';swSel=swa.dataset.swalt;const ml=(nutri().meals[dayDraft.type]||[])[+swSel];if(ml){const m=macros(ml[1]);swM={p:String(Math.round(m.p)),c:String(Math.round(m.c)),g:String(Math.round(m.g))}}const c=$('#sw-mode').closest('.card');c.outerHTML=swapCard(dayDraft.type);$('#sw-mode').closest('.card').scrollIntoView({behavior:'smooth',block:'start'});return}
+ const swa=ev.target.closest('[data-swalt]');if(swa){ev.preventDefault();swMode='mac';swSel=swa.dataset.swalt;const ml=(nutri(dayDraft.date).meals[dayDraft.type]||[])[+swSel];if(ml){const m=macros(ml[1]);swM={p:String(Math.round(m.p)),c:String(Math.round(m.c)),g:String(Math.round(m.g))}}const c=$('#sw-mode').closest('.card');c.outerHTML=swapCard(dayDraft.type);$('#sw-mode').closest('.card').scrollIntoView({behavior:'smooth',block:'start'});return}
  const swi=ev.target.closest('[data-swi]');if(swi){swTxt=swi.dataset.swi.split(/\s+o\s+(?=\d)/i)[0];$('#sw-in').value=swTxt;$('#sw-out').innerHTML=swapHTML(swTxt);return}
  if(ev.target.id==='ins-add'){dayDraft._t=1;const pl=prot().items.find(y=>/insulina/i.test(y[0]));dayDraft.ins.push({h:new Date().toTimeString().slice(0,5),t:'Rápida',u:pl?String(num((pl[1].match(/[\d.,]+/)||[])[0])??''):''});renderDay();return}
  const idl=ev.target.dataset.insdel;if(idl!=null){dayDraft._t=1;dayDraft.ins.splice(+idl,1);renderDay();return}
@@ -795,7 +800,7 @@ $('#v-day').addEventListener('click',async ev=>{
 $('#v-day').addEventListener('change',ev=>{
  const t=ev.target;
  if(t.id==='d-date'){dd.date=t.value||today();dayDraft=null;renderDay();return}
- if(t.id==='sw-meal'){swSel=t.value;const ml=(nutri().meals[dayDraft.type]||[])[+t.value];if(ml){const m=macros(ml[1]);swM={p:String(Math.round(m.p)),c:String(Math.round(m.c)),g:String(Math.round(m.g))};const c=t.closest('.card');c.outerHTML=swapCard(dayDraft.type)}return}
+ if(t.id==='sw-meal'){swSel=t.value;const ml=(nutri(dayDraft.date).meals[dayDraft.type]||[])[+t.value];if(ml){const m=macros(ml[1]);swM={p:String(Math.round(m.p)),c:String(Math.round(m.c)),g:String(Math.round(m.g))};const c=t.closest('.card');c.outerHTML=swapCard(dayDraft.type)}return}
  if(t.dataset.ins){const[i,k]=t.dataset.ins.split('.');dayDraft._t=1;dayDraft.ins[+i][k]=t.value;const el=$('#al-ins-'+i);if(el)el.innerHTML=insAlerts(dayDraft.ins[+i]);return}
  if(t.id==='t-show'){showT=t.checked;try{localStorage.setItem(LS+'_t',showT?'1':'0')}catch(e){}renderDay();return}
  if(t.dataset.ck){dayDraft._t=1;const id=t.dataset.ck;dayDraft.done=dayDraft.done.filter(x=>x!==id);if(t.checked)dayDraft.done.push(id);
@@ -811,7 +816,7 @@ function renderHealth(){
  const wk={};for(const d of days){const w=weekOf(d.date);const o=wk[w]||(wk[w]={m:[0,0],s:[0,0],p:[0,0],st:[],ay:[]});for(const[k,kk]of[['meal','m'],['sup','s'],['prot','p']]){const t=d.tot&&d.tot[k];if(t){o[kk][0]+=t[0];o[kk][1]+=t[1]}}if(num(d.steps)!=null)o.st.push(num(d.steps));if(num(d.g&&d.g.ay)!=null)o.ay.push(num(d.g.ay))}
  const ws=weeksSeason();const pc=a=>a[1]?Math.round(a[0]/a[1]*100):null;
  const bar=(l,v,c)=>`<div class="b"><span>${l}</span><span class="t"><i style="left:0;width:${v??0}%;background:${c}"></i></span><span class="v">${v==null?'—':v+'%'}</span></div>`;
- const last=wk[ws[ws.length-1]]||{m:[0,0],s:[0,0],p:[0,0]};
+ const last=wk[ws[ws.length-1]]||{m:[0,0],s:[0,0],p:[0,0]};$('#h-dv').innerHTML=dietHist();
  $('#h-adh').innerHTML=bar('Comidas',pc(last.m),'var(--ink)')+bar('Suplementos',pc(last.s),'var(--sky)')+(showT?bar('Terapia',pc(last.p),'var(--or)'):'')+
   '<p class="sub" style="margin-top:12px">Comidas cumplidas por semana</p>'+ws.map(w=>bar('Semana '+w,wk[w]?pc(wk[w].m):null,(wk[w]&&pc(wk[w].m)>=90)?'var(--up)':'var(--or)')).join('');
  lineChart($('#ch-steps'),days.filter(d=>num(d.steps)!=null).map(d=>({x:pd(d.date).getTime(),y:num(d.steps),l:fmtD(d.date)+': '+f0(num(d.steps))+' pasos'})),{color:'var(--skyd)',fmt:v=>f1(v/1000)+'k'});
@@ -823,23 +828,46 @@ function renderHealth(){
 /* editor de dieta y terapia */
 const toLines=a=>a.map(([n,it])=>n+': '+it.join('; ')).join('\n');
 const fromLines=t=>t.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const i=l.indexOf(':');return i<0?[l,[]]:[l.slice(0,i).trim(),l.slice(i+1).split(';').map(x=>x.trim()).filter(Boolean)]});
+let nvSel=null;
+function nvList(){const vs=nutriVs();return vs.map((v,i)=>({v,i,to:vs[i+1]?ds(new Date(pd(vs[i+1].from).getTime()-864e5)):null}))}
+function dietHist(){const L=nvList();const cur=nutri(today());const tot=(v,t)=>sumM((v.meals[t]||[]).map(([,it])=>macros(it)));
+ return `<div class="scroll"><table class="cmp"><tr><th>Versión</th>${Object.keys(TYPES).map(t=>`<th>${TYPES[t]} day</th>`).join('')}</tr>${L.map(({v,i,to})=>`<tr><td><b>${esc(nvName(v))}</b>${v===cur?' <span class="pres">actual</span>':''}<small>${v.from?'Desde '+fmtD(v.from):'Desde el inicio'}${to?' hasta '+fmtD(to):''}</small></td>${Object.keys(TYPES).map(t=>{const m=tot(v,t);if(!(v.meals[t]||[]).length)return '<td>—</td>';const pv=i?tot(L[i-1].v,t):null;const dk=pv&&(L[i-1].v.meals[t]||[]).length?Math.round(m.k-pv.k):null;return `<td><b>${f0(m.k)} kcal</b>${dk?` <span class="badge e" style="font-size:13px">${dk>0?'+':''}${dk}</span>`:''}<small>P ${f0(m.p)} · C ${f0(m.c)} · G ${f0(m.g)}</small></td>`}).join('')}</tr>`).join('')}</table></div>`}
 function renderNutriEd(){
- const N=nutri(),P=prot();const b=blockFor(today());
- $('#p-nutri').innerHTML=`<h2>Dieta y suplementación</h2><p class="sub">Una línea por comida: nombre, dos puntos y alimentos separados por punto y coma. Los días ya guardados conservan lo que marcaste.</p>
- <div class="grid2">${Object.keys(TYPES).map(t=>{const m=sumM((N.meals[t]||[]).map(([,it])=>macros(it)));return `<label class="f">${TYPES[t]} day<textarea rows="8" data-n="meals.${t}">${esc(toLines(N.meals[t]||[]))}</textarea>${(N.meals[t]||[]).length?macChips(m):''}</label>`}).join('')}<label class="f">Suplementación (momento: suplementos)<textarea rows="8" data-n="sup">${esc(toLines(N.sup))}</textarea></label></div>
- <div class="row" style="margin-top:10px">${Object.keys(TYPES).map(t=>`<label class="f">Pasos ${TYPES[t]}<input inputmode="numeric" data-n="steps.${t}" value="${N.steps[t]||''}" style="width:8em"></label>`).join('')}</div>
- <p class="sub" style="margin-top:12px">Tipo de día según la sesión que entrenas</p><div class="row">${b.days.map(d=>`<label class="f">${esc(d.n)}<select data-n="map.${esc(d.id)}">${['high','low'].map(t=>`<option value="${t}"${(N.map[d.id]||'high')===t?' selected':''}>${TYPES[t]}</option>`).join('')}</select></label>`).join('')}</div>
+ const L=nvList();const curI=L.findIndex(x=>x.v===nutri(today()));if(nvSel==null||nvSel>=L.length)nvSel=curI<0?L.length-1:curI;
+ const N=L[nvSel].v,P=prot();const b=blockFor(today());
+ $('#p-nutri').innerHTML=`<h2>Dieta y suplementación</h2><p class="sub">Cada ajuste es una versión nueva con su fecha de inicio. Las versiones anteriores se guardan, y cada día usa la dieta que tocaba en esa fecha.</p>
+ <div class="chips">${L.map(({v,i})=>`<button class="chip" data-nv="${i}" aria-pressed="${i===nvSel}">${esc(nvName(v))}${i===curI?' · actual':''}</button>`).join('')}</div>
+ <div class="row"><label class="f">Nombre de esta versión<input id="nv-n" value="${esc(nvName(N))}"></label>${nvSel?`<label class="f">Empieza el<input type="date" id="nv-from" value="${esc(N.from||today())}"></label>`:'<span class="sub" style="margin:0">Desde el inicio de la temporada</span>'}<button class="btn s" id="nv-dup">Nuevo ajuste (copiar esta)</button><button class="btn s" id="nv-new">Nueva dieta en blanco</button>${nvSel?'<button class="btn d" id="nv-del">Quitar versión</button>':''}</div>
+ <p class="sub" style="margin-top:12px">Una línea por comida: nombre, dos puntos y alimentos separados por punto y coma. Los días ya guardados conservan lo que marcaste.</p>
+ <div class="grid2">${Object.keys(TYPES).map(t=>{const m=sumM((N.meals[t]||[]).map(([,it])=>macros(it)));return `<label class="f">${TYPES[t]} day<textarea rows="8" data-n="meals.${t}">${esc(toLines(N.meals[t]||[]))}</textarea>${(N.meals[t]||[]).length?macChips(m):''}</label>`}).join('')}<label class="f">Suplementación (momento: suplementos)<textarea rows="8" data-n="sup">${esc(toLines(N.sup||[]))}</textarea></label></div>
+ <div class="row" style="margin-top:10px">${Object.keys(TYPES).map(t=>`<label class="f">Pasos ${TYPES[t]}<input inputmode="numeric" data-n="steps.${t}" value="${(N.steps||{})[t]||''}" style="width:8em"></label>`).join('')}</div>
+ <p class="sub" style="margin-top:12px">Tipo de día según la sesión que entrenas</p><div class="row">${b.days.map(d=>`<label class="f">${esc(d.n)}<select data-n="map.${esc(d.id)}">${['high','low'].map(t=>`<option value="${t}"${((N.map||{})[d.id]||'high')===t?' selected':''}>${TYPES[t]}</option>`).join('')}</select></label>`).join('')}</div>
  ${showT?`<h2 style="margin-top:22px">Terapia</h2><p class="sub">Una línea por producto: nombre | dosis | cuándo. Cuándo puede ser todos, high, low, rest, entreno, brazos (días con bíceps o tríceps) o días de la semana (lun,jue).</p>
  <textarea rows="10" data-n="prot">${esc(P.items.map(i=>i.join(' | ')).join('\n'))}</textarea><label class="f" style="margin-top:8px">Notas del protocolo<textarea data-n="pnotes">${esc(P.notes||'')}</textarea></label>`:'<p class="sub" style="margin-top:14px">La terapia está oculta. Actívala en Dieta y salud para verla y editarla aquí.</p>'}
  <details class="nt" style="margin-top:14px"><summary>Alimentos (calorías y macros)</summary><p class="sub" style="margin-top:6px">Una línea por alimento: nombre | kcal | proteína | carbos | grasas, por 100 g en crudo. Si se cuenta por unidades (huevo, plátano) añade "| ud" y pon los valores de una unidad.</p><textarea rows="10" data-n="foods">${esc(foods().map(f=>f.slice(0,5).join(' | ')+(f[5]?' | ud':'')).join('\n'))}</textarea></details>
- <div class="row" style="margin-top:12px"><button class="btn" id="n-save">Guardar dieta${showT?' y terapia':''}</button></div>`;
+ <div class="row" style="margin-top:12px"><button class="btn" id="n-save">Guardar ${esc(nvName(N))}${showT?' y terapia':''}</button></div>
+ <h2 style="margin-top:22px">Historial de ajustes</h2><p class="sub">Calorías y macros de cada versión por tipo de día, y cuánto cambió respecto a la anterior.</p>${dietHist()}`;
 }
-$('#p-nutri').addEventListener('click',async ev=>{if(ev.target.id!=='n-save')return;
- const N=clone(nutri()),P=clone(prot());let FD=null;
+async function nvStore(c){await saveCfg(c);if(ed){ed.nutri=c.nutri;ed.nutriV=c.nutriV;ed.prot=c.prot;if(c.foods)ed.foods=c.foods}dayDraft=null;renderNutriEd();if(typeof renderHealth==='function'&&tab==='prog')renderHealth()}
+const nvPick=v=>({meals:clone(v.meals||{low:[],high:[],rest:[]}),sup:clone(v.sup||[]),steps:clone(v.steps||{}),map:clone(v.map||{})});
+$('#p-nutri').addEventListener('click',async ev=>{
+ const ch=ev.target.closest('[data-nv]');if(ch){nvSel=+ch.dataset.nv;renderNutriEd();return}
+ const L=nvList();const sel=L[nvSel].v;
+ if(ev.target.id==='nv-dup'||ev.target.id==='nv-new'){const blank=ev.target.id==='nv-new';const c=clone(S.cfg);const vs=c.nutriV||(c.nutriV=[]);const last=L[L.length-1].v;let f=today();if(last.from&&last.from>=f)f=ds(new Date(pd(last.from).getTime()+864e5));
+  const src=blank?{meals:{low:[],high:[],rest:[]},sup:clone(sel.sup||[]),steps:clone(sel.steps||{}),map:clone(sel.map||{})}:nvPick(sel);
+  vs.push(Object.assign({id:'nv'+Date.now(),n:(blank?'Dieta nueva ':'Ajuste ')+(vs.length+1),from:f},src));await nvStore(c);nvSel=nutriVs().length-1;renderNutriEd();toast(blank?'Dieta en blanco creada: escribe tus comidas y pulsa Guardar':'Copia creada: cambia lo que quieras y pulsa Guardar');return}
+ if(ev.target.id==='nv-del'){ask(`¿Quitar la versión ${nvName(sel)}? Los días que la usaban pasarán a la versión anterior. Lo que marcaste esos días se conserva.`,async()=>{const c=clone(S.cfg);c.nutriV=(c.nutriV||[]).filter(v=>v.id!==sel.id);nvSel=null;await nvStore(c);toast('Versión quitada')},'Quitar');return}
+ if(ev.target.id!=='n-save')return;
+ const N=nvPick(sel),P=clone(prot());let FD=null;
  document.querySelectorAll('#p-nutri [data-n]').forEach(el=>{const k=el.dataset.n.split('.');const v=el.value;
   if(k[0]==='meals')N.meals[k[1]]=fromLines(v);else if(k[0]==='sup')N.sup=fromLines(v);else if(k[0]==='steps')N.steps[k[1]]=parseInt(v)||0;else if(k[0]==='map')N.map[k.slice(1).join('.')]=v;
   else if(k[0]==='prot')P.items=v.split('\n').map(l=>l.split('|').map(x=>x.trim())).filter(a=>a[0]).map(a=>[a[0],a[1]||'',a[2]||'todos']);else if(k[0]==='pnotes')P.notes=v.trim();else if(k[0]==='foods')FD=v.split('\n').map(l=>l.split('|').map(x=>x.trim())).filter(a=>a[0]&&a.length>=5).map(a=>{const r=[a[0],num(a[1])||0,num(a[2])||0,num(a[3])||0,num(a[4])||0];if(/^ud/i.test(a[5]||''))r.push(1);return r})});
- const c=clone(S.cfg);c.nutri=N;c.prot=P;if(FD&&FD.length)c.foods=FD;await saveCfg(c);if(ed){ed.nutri=N;ed.prot=P;if(c.foods)ed.foods=c.foods}dayDraft=null;toast('Dieta guardada');renderNutriEd()});
+ const nm=($('#nv-n').value||'').trim();const fr=$('#nv-from')?$('#nv-from').value:null;
+ if(fr!=null){if(!fr){toast('Pon la fecha de inicio');return}if((S.cfg.nutriV||[]).some(v=>v.id!==sel.id&&v.from===fr)){toast('Ya hay otra versión que empieza ese día');return}}
+ const c=clone(S.cfg);c.prot=P;if(FD&&FD.length)c.foods=FD;
+ if(!sel.id){c.nutri=Object.assign({},c.nutri||{},N,{n:nm||'Dieta inicial'})}
+ else{c.nutriV=(c.nutriV||[]).map(v=>v.id===sel.id?Object.assign({},v,N,{n:nm||v.n,from:fr}):v)}
+ const id=sel.id;await nvStore(c);nvSel=Math.max(0,nutriVs().findIndex(v=>(v.id||null)===(id||null)));renderNutriEd();toast('Dieta guardada')});
 
 /* ---------- cabecera ---------- */
 function renderHeader(){
