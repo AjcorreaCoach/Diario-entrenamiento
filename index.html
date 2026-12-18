@@ -1126,7 +1126,7 @@ function refresh(){HC={};EX=exIndex();renderHeader();if(tab==='log')renderLog();
 const ro=new ResizeObserver(()=>{if(tab==='prog'&&S.cfg){drawEx();renderProg();renderHealth()}});ro.observe($('#v-prog'));
 
 /* ---------- revisión semanal: fotos, peso y medidas ---------- */
-const POSES=[['fr','Frente relajado'],['es','Espalda relajada'],['li','Perfil izquierdo'],['ld','Perfil derecho'],['dbf','Doble bíceps frontal'],['dbe','Doble bíceps espalda']];
+const POSES=[['fr','Front lat spread'],['es','Back lat spread'],['li','Side chest'],['ld','Most muscular'],['dbf','Front double biceps'],['dbe','Back double biceps']];
 const DEF_MEDS=[['cin','Cintura (ombligo)'],['cad','Cadera'],['bci','Bíceps contraído izq'],['bcd','Bíceps contraído dcho'],['mui','Cuádriceps izq'],['mud','Cuádriceps dcho'],['gei','Gemelo izq'],['ged','Gemelo dcho']];
 const BKT='progreso';const URLC={};
 let phWk=null,phA=null,phB=null,phPose='fr',phSlot=null,phMed='cin',medEd=false;
