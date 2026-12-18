@@ -639,7 +639,7 @@ async function renderTeam(){const el=$('#fat-team');if(!el)return;if(!profile||p
  const rows=athletes.map(a=>{const X=a.id===uid?S:TEAM.by[a.id]||{};const F=fatigueOf({sessions:X.sessions,days:X.days,cfg:X.cfg||(a.id===uid?S.cfg:{})});const top=F.sig.filter(s=>s.sev!=null).sort((x,y)=>y.sev-x.sev)[0];return{a,F,top}}).sort((x,y)=>(y.F.dl?-1:y.F.score??-2)-(x.F.dl?-1:x.F.score??-2));
  el.innerHTML=`<div class="card"><h2>Fatiga de tus atletas</h2><p class="sub">Ordenados de más a menos cansados. Toca uno para ver el detalle.</p><div class="fsigs">${rows.map(({a,F,top})=>{const c=F.dl?LVC.b:F.lv?LVC[F.lv]:'var(--mut)';const lab=F.dl?'En descarga':F.lv?FLV[F.lv][0]+' · '+F.score:'Faltan datos';
   return `<button class="fsig fwho" data-fwho="${esc(a.id)}"${a.id===uid?' aria-current="true"':''}><span class="fdot" style="background:${c}"></span><div><b>${esc(a.id===me.id?(a.name||'Yo')+' (yo)':(a.name||a.email||'Atleta'))}</b><small><span style="color:${c};font-weight:700">${lab}</span>${top&&F.lv&&!F.dl?' · '+top.t:''}</small></div></button>`}).join('')}</div></div>`}
-/* datos del Apple Watch con un Atajo de iPhone: ?reloj=1&sueno=7.2&hrv=55&fcr=52&pasos=9000 */
+/* datos del Apple Watch con un Atajo de iPhone: ?reloj=1&sueno=7.2&hrv=55&fcr=52&pasos=9000&pasosayer=12000 */
 /* aviso al abrir la app cuando aparecen señales de fatiga */
 function fatAlert(){if(!me||uid!==me.id||!S.cfg)return;const F=fatigueOf(S);if(F.dl||!F.lv)return;
  const k=LS+'_fatal',prev=JSON.parse(localStorage.getItem(k)||'{}'),t=today(),rank={g:0,y:1,r:2};
@@ -654,6 +654,7 @@ async function watchImport(){const q=new URLSearchParams(location.search);if(!q.
  const hrv=v('hrv');if(hrv!=null&&hrv>0){D.hrv=String(Math.round(hrv));got.push('VFC '+Math.round(hrv)+' ms')}
  const fc=v('fcr');if(fc!=null&&fc>0){D.fcr=String(Math.round(fc));got.push('pulso en reposo '+Math.round(fc))}
  const ps=v('pasos');if(ps!=null&&ps>=0){D.steps=String(Math.round(ps));got.push(f0(ps)+' pasos')}
+ const pa=v('pasosayer');if(pa!=null&&pa>=0){const y=addD(date,-1),Y=clone(S.days[y]||{date:y,type:suggestType(y),done:[]});Y.steps=String(Math.round(pa));Y.savedAt=new Date().toISOString();await saveDay(y,Y);got.push(f0(pa)+' pasos ayer')}
  try{window.history.replaceState(null,'',location.pathname+'#day')}catch(e){}
  if(!got.length){toast('El atajo no trajo datos del reloj');return}
  D.savedAt=new Date().toISOString();await saveDay(date,D);if(dd.date===date)dayDraft=null;toast('Del reloj ('+fmtD(date)+'): '+got.join(' · '));show('day')}
