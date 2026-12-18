@@ -654,7 +654,8 @@ async function watchImport(){const q=new URLSearchParams(location.search);if(!q.
  const hrv=v('hrv');if(hrv!=null&&hrv>0){D.hrv=String(Math.round(hrv));got.push('VFC '+Math.round(hrv)+' ms')}
  const fc=v('fcr');if(fc!=null&&fc>0){D.fcr=String(Math.round(fc));got.push('pulso en reposo '+Math.round(fc))}
  const ps=v('pasos');if(ps!=null&&ps>=0){D.steps=String(Math.round(ps));got.push(f0(ps)+' pasos')}
- const pw=v('pasosayer'),pm=v('pasosmovil');const pa=pw!=null||pm!=null?Math.max(pw||0,pm||0):null;if(pa!=null&&pa>=0){const y=addD(date,-1),Y=clone(S.days[y]||{date:y,type:suggestType(y),done:[]});Y.steps=String(Math.round(pa));Y.savedAt=new Date().toISOString();await saveDay(y,Y);got.push(f0(pa)+' pasos ayer')}
+ const vp=k=>{const r=q.get(k);if(r==null||r==='')return null;return num(String(r).trim().replace(/[.\s](?=\d{3}(?:\D|$))/g,''))};
+ const pw=vp('pasosayer'),pm=vp('pasosmovil');const pa=pw!=null||pm!=null?Math.max(pw||0,pm||0):null;if(pa!=null&&pa>=0){const y=addD(date,-1),Y=clone(S.days[y]||{date:y,type:suggestType(y),done:[]});Y.steps=String(Math.round(pa));Y.savedAt=new Date().toISOString();await saveDay(y,Y);got.push(f0(pa)+' pasos ayer'+(pm!=null?' (reloj '+(pw!=null?f0(pw):'—')+' · móvil '+f0(pm)+')':''))}
  try{window.history.replaceState(null,'',location.pathname+'#day')}catch(e){}
  if(!got.length){toast('El atajo no trajo datos del reloj');return}
  D.savedAt=new Date().toISOString();await saveDay(date,D);if(dd.date===date)dayDraft=null;toast('Del reloj ('+fmtD(date)+'): '+got.join(' · '));show('day')}
