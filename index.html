@@ -958,7 +958,8 @@ ${swapCard(D.type)}
   <div class="row" style="margin-top:8px">${fld('hrv','VFC del reloj (ms)',D.hrv,'opcional','8em','numeric')}${fld('fcr','Pulso en reposo',D.fcr,'opcional','8em','numeric')}</div>
   <p class="sub" style="margin-top:10px">Las medidas semanales están ahora en <a href="#fotos" data-go="fotos">Fotos y medidas</a>.</p>
   <label class="f" style="margin-top:8px">Notas del día<textarea data-f="notes">${esc(D.notes??'')}</textarea></label></div>
- <div class="card"><div class="exh"><h2>Analíticas</h2><button class="btn s" id="lab-new">${S.labs[dd.date]?'Editar la de este día':'Añadir analítica de este día'}</button></div>
+ <div class="card"><div class="exh"><h2>Analíticas</h2><div class="row" style="gap:6px"><label class="btn s" style="cursor:pointer">Subir PDF<input type="file" id="lab-pdf" accept="application/pdf,.pdf" hidden></label><button class="btn s" id="lab-new">${S.labs[dd.date]?'Editar la de este día':'Añadir a mano'}</button></div></div>
+  <p class="sub">Sube el PDF del laboratorio: la app lee los valores y la fecha, tú los revisas y guardas.</p>
   <div id="lab-form"></div><div class="scroll"><table class="stack" id="lab-tb"></table></div></div>
  <div class="row" style="justify-content:space-between;margin:6px 0 10px"><label class="ck" style="border:0;padding:0"><input type="checkbox" id="t-show"${showT?' checked':''}><span>Mostrar terapia en este dispositivo</span></label></div>
  <div class="tot"><div><b>${secs.reduce((a,s)=>a+s.items.filter(i=>D.done.includes(i.id)).length,0)}/${secs.reduce((a,s)=>a+s.items.length,0)}</b><span>Cumplido</span></div><div><b>${num(D.steps)!=null?f0(num(D.steps)):'—'}</b><span>Pasos</span></div><button class="btn" id="d-save">Guardar día</button></div>`;
@@ -976,9 +977,11 @@ $('#v-day').addEventListener('click',async ev=>{
  const swi=ev.target.closest('[data-swi]');if(swi){swTxt=swi.dataset.swi.split(/\s+o\s+(?=\d)/i)[0];$('#sw-in').value=swTxt;$('#sw-out').innerHTML=swapHTML(swTxt);return}
  if(ev.target.id==='ins-add'){dayDraft._t=1;const pl=prot().items.find(y=>/insulina/i.test(y[0]));dayDraft.ins.push({h:new Date().toTimeString().slice(0,5),t:'Rápida',u:pl?String(num((pl[1].match(/[\d.,]+/)||[])[0])??''):''});renderDay();return}
  const idl=ev.target.dataset.insdel;if(idl!=null){dayDraft._t=1;dayDraft.ins.splice(+idl,1);renderDay();return}
- if(ev.target.id==='lab-new'){const l=S.labs[dd.date]||{v:{}};$('#lab-form').innerHTML=`<div class="pg">${LABS.map(([k,n,u])=>`<label class="f">${n} (${u})<input inputmode="decimal" data-lab="${k}" value="${esc(l.v[k]??'')}"></label>`).join('')}</div><label class="f" style="margin-top:8px">Notas<input data-lab="_n" value="${esc(l.n??'')}"></label><div class="row" style="margin-top:8px"><button class="btn" id="lab-save">Guardar analítica</button></div>`;return}
+ if(ev.target.id==='lab-new'){labForm(dd.date,S.labs[dd.date]||{v:{}});return}
  if(ev.target.id==='lab-save'){const v={};let n='';document.querySelectorAll('[data-lab]').forEach(i=>{if(i.dataset.lab==='_n')n=i.value.trim();else{const x=num(i.value);if(x!=null)v[i.dataset.lab]=x}});if(!Object.keys(v).length){toast('Rellena al menos un valor');return}
-  await saveLab(dd.date,{date:dd.date,v,n});$('#lab-form').innerHTML='';toast('Analítica guardada');renderLabs();return}
+  const ld=($('#lab-date')||{}).value||dd.date;if(!/^\d{4}-\d{2}-\d{2}$/.test(ld)){toast('Pon la fecha de la analítica');return}
+  if(S.labs[ld]&&ld!==dd.date&&!confirm('Ya hay una analítica guardada el '+fmtD(ld)+'. ¿Sustituirla?'))return;
+  await saveLab(ld,{date:ld,v,n});$('#lab-form').innerHTML='';toast('Analítica guardada');renderLabs();return}
  if(ev.target.id==='d-save'){const D=clone(dayDraft);delete D._t;dayDraft._t=0;D.savedAt=new Date().toISOString();
   const secs=dayModel(D.date,D.type);D.tot={};for(const s of secs)D.tot[s.k]=[s.items.filter(i=>D.done.includes(i.id)).length,s.items.length];
   if(!showT&&S.days[D.date]&&S.days[D.date].tot&&S.days[D.date].tot.prot){D.tot.prot=S.days[D.date].tot.prot}
@@ -986,6 +989,7 @@ $('#v-day').addEventListener('click',async ev=>{
 });
 $('#v-day').addEventListener('change',ev=>{
  const t=ev.target;
+ if(t.id==='lab-pdf'){const f=t.files[0];t.value='';if(f)labPdf(f);return}
  if(t.id==='d-date'){dd.date=t.value||today();dayDraft=null;renderDay();return}
  if(t.id==='sw-meal'){swSel=t.value;const ml=(nutri(dayDraft.date).meals[dayDraft.type]||[])[+t.value];if(ml){const m=macros(ml[1]);swM={p:String(Math.round(m.p)),c:String(Math.round(m.c)),g:String(Math.round(m.g))};const c=t.closest('.card');c.outerHTML=swapCard(dayDraft.type)}return}
  if(t.dataset.ins){const[i,k]=t.dataset.ins.split('.');dayDraft._t=1;dayDraft.ins[+i][k]=t.value;const el=$('#al-ins-'+i);if(el)el.innerHTML=insAlerts(dayDraft.ins[+i]);return}
@@ -996,6 +1000,51 @@ $('#v-day').addEventListener('change',ev=>{
 $('#v-day').addEventListener('input',ev=>{if(ev.target.id==='sw-in'){swTxt=ev.target.value;$('#sw-out').innerHTML=swapHTML(swTxt);return}if(ev.target.dataset.swmac){swM[ev.target.dataset.swmac]=ev.target.value;swSel='';const sl=$('#sw-meal');if(sl)sl.value='';$('#sw-out').innerHTML=comboHTML(num(swM.p),num(swM.c),num(swM.g));return}if(ev.target.id==='calc-in'){calcTxt=ev.target.value;$('#calc-out').innerHTML=calcOut();return}const ii=ev.target.dataset.ins;if(ii){const[i,k]=ii.split('.');dayDraft._t=1;dayDraft.ins[+i][k]=ev.target.value.trim();const el=$('#al-ins-'+i);if(el)el.innerHTML=insAlerts(dayDraft.ins[+i]);return}const f=ev.target.dataset.f;if(!f)return;dayDraft._t=1;const p=f.split('.');if(p.length===2)dayDraft[p[0]][p[1]]=ev.target.value.trim();else dayDraft[f]=ev.target.value;if(p[0]==='g')$('#al-g').innerHTML=gluAlerts(dayDraft);if(p[0]==='ta')$('#al-ta').innerHTML=taAlerts(dayDraft)});
 async function saveDay(id,o){S.days[id]=o;lsSave();return put('days/'+id,o)}
 async function saveLab(id,o){S.labs[id]=o;lsSave();return put('labs/'+id,o)}
+
+/* ---------- analíticas: formulario y lectura de PDF ---------- */
+function labForm(date,l,msg){
+ $('#lab-form').innerHTML=`${msg?`<p class="sub" style="color:var(--pu)">${msg}</p>`:''}<label class="f" style="max-width:12em">Fecha de la analítica<input type="date" id="lab-date" value="${esc(date)}"></label><div class="pg" style="margin-top:8px">${LABS.map(([k,n,u])=>`<label class="f">${n} (${u})<input inputmode="decimal" data-lab="${k}" value="${esc(l.v[k]??'')}"${l.v[k]!=null&&msg?' style="border-color:var(--pu)"':''}></label>`).join('')}</div><label class="f" style="margin-top:8px">Notas<textarea data-lab="_n" rows="3">${esc(l.n??'')}</textarea></label><div class="row" style="margin-top:8px"><button class="btn" id="lab-save">Guardar analítica</button></div>`;
+ $('#lab-form').scrollIntoView({behavior:'smooth',block:'start'});
+}
+let pdfLib=null;
+async function pdfLines(file){
+ if(!pdfLib){pdfLib=await import('./pdfjs/pdf.min.mjs');pdfLib.GlobalWorkerOptions.workerSrc=new URL('./pdfjs/pdf.worker.min.mjs',location.href).href}
+ const doc=await pdfLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;const out=[];
+ for(let p=1;p<=doc.numPages;p++){const tc=await (await doc.getPage(p)).getTextContent();const rows=[];
+  for(const it of tc.items){if(!it.str||!it.str.trim())continue;const y=it.transform[5],x=it.transform[4];let r=rows.find(r=>Math.abs(r.y-y)<3);if(!r){r={y,it:[]};rows.push(r)}r.it.push({x,s:it.str})}
+  rows.sort((a,b)=>b.y-a.y);for(const r of rows)out.push(r.it.sort((a,b)=>a.x-b.x).map(i=>i.s).join(' ').replace(/\s+/g,' ').trim())}
+ return out;
+}
+// Nombre del marcador en el informe -> clave de la app. El orden importa (el primero que encaja gana).
+const LAB_ALIAS=[['hba1c',/hba1c|hemoglobina glicosilada|hemoglobina glicada|hemoglobina a1c/],['hb',/^hemoglobina\b(?!\s*(corpuscular|glic|a1c))|^hb\b/],['hto',/^hematocrito/],['hem',/^(hematies|eritrocitos|recuento de hematies)/],['vcm',/volumen corpuscular medio|^vcm\b/],['vpm',/volumen plaquetario medio|^vpm\b/],['plaq',/^(plaquetas|recuento de plaquetas)/],['leu',/^(leucocitos|recuento de leucocitos)/],['linf',/^linfocitos/],['neu',/^neutrofilos/],['glu',/^glucosa(?!.*orina)/],['urea',/^urea\b/],['crea',/^creatinina\b(?!.*(orina|aclaramiento))/],['ldl',/\bldl\b/],['hdl',/\bhdl\b/],['col',/^colesterol( total)?\b/],['tg',/^trigliceridos/],['apob',/apolipoproteina b|^apo ?b\b/],['na',/^sodio/],['k',/^potasio/],['vitd',/vitamina d|25.?oh/],['bili',/^bilirrubina total/],['ast',/aspartato|\bast\b|\bgot\b/],['alt',/alanina|\balt\b|\bgpt\b/],['ggt',/\bggt\b|gamma.?glutamil/],['cort',/^cortisol/],['e2',/^estradiol/],['prl',/^prolactina/],['testo',/^testosterona( total)?\b(?!\s*libre)/],['psa',/\bpsa\b/],['t3t',/^t3 total|triyodotironina total/],['t4l',/^t4 libre|tiroxina libre/],['tsh',/^tsh\b|tirotropina/],['igf1',/igf.?1|somatomedina/]];
+function labParse(lines){
+ const v={},extra=[];let date=null;const nrm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ const fx=(t)=>{const m=t.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`:null};
+ for(const L of lines){if(!date&&/(extracci|recepci|toma|obtenci)/i.test(nrm(L)))date=fx(L)}
+ if(!date)for(const L of lines){date=fx(L);if(date)break}
+ for(const L of lines){const n=nrm(L).replace(/^[\s*·•-]+/,'');let hit=null,end=0;
+  for(const [k,re] of LAB_ALIAS){const m=n.match(re);if(m){hit=k;end=m.index+m[0].length;break}}
+  const rest=n.slice(end).replace(/\([^)]*\)/g,' ');const m=rest.match(/(?:^|[\s:])([<>]?\s?\d+(?:[.,]\d+)?)(\s*\*)?\s*(\S*)/);
+  if(!hit){const e=L.match(/^([A-Za-zÁÉÍÓÚÜÑáéíóúüñ][^\d\[]{2,60}?)\s+([<>]?\d+(?:[.,]\d+)?)\s*\*?\s*([^\s\[]*)\s*\[/);if(e)extra.push(`${e[1].trim()} ${e[2]}${e[3]?' '+e[3]:''}`);continue}
+  if(!m||v[hit]!=null)continue;
+  let raw=m[1].replace(/[<>\s]/g,'');if(/^\d{1,3}\.\d{3}$/.test(raw))raw=raw.replace('.','');let x=num(raw);if(x==null)continue;
+  if((hit==='linf'||hit==='neu')&&!(/%/.test(n.slice(0,end+3))||m[3]==='%'))continue; // sólo el porcentaje
+  if(hit==='leu'&&x<100)x=Math.round(x*1000);       // x10³/µL -> /µL
+  if(hit==='plaq'&&x>2000)x=Math.round(x/1000);     // /µL -> mil/µL
+  if(hit==='hem'&&x>100)x=+(x/1e6).toFixed(2);      // /µL -> mill/µL
+  v[hit]=x}
+ return {v,date,extra};
+}
+async function labPdf(f){
+ toast('Leyendo el PDF…');let lines;
+ try{lines=await pdfLines(f)}catch(e){console.error(e);toast('No se pudo leer el PDF');return}
+ if(!lines.join('').trim()){toast('Este PDF es una imagen escaneada: rellénalo a mano');labForm(dd.date,{v:{}});return}
+ const r=labParse(lines);const nk=Object.keys(r.v).length;
+ if(!nk){toast('No encontré valores conocidos en el PDF');labForm(r.date||dd.date,{v:{},n:'PDF: '+f.name});return}
+ const d=r.date||dd.date;const prev=S.labs[d];
+ const n=[`PDF ${f.name}`,r.extra.length?'También: '+r.extra.join('; '):''].filter(Boolean).join('. ');
+ labForm(d,{v:{...(prev?prev.v:{}),...r.v},n:prev&&prev.n?prev.n+' | '+n:n},`He leído ${nk} valores${r.date?' con fecha '+fmtD(r.date):''} (marcados en lila). Revísalos, corrige lo que haga falta y pulsa Guardar analítica.${prev?' Ya había una analítica ese día: se juntan.':''}`);
+}
 
 /* estadísticas de dieta y salud */
 function renderHealth(){
