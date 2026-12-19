@@ -294,6 +294,7 @@ td.n{white-space:nowrap}
 <div class="lb" id="lb" hidden role="dialog" aria-label="Foto"><button id="lb-x" aria-label="Cerrar">✕</button><figure><img alt=""><figcaption></figcaption><div class="row" id="lb-act"></div></figure></div>
 <div class="toast" id="toast" role="status"></div>
 <div class="hype" id="hype" aria-live="polite"></div>
+<div class="dlg" id="pw-dlg"><div><p><b>Cambiar contraseña</b></p><form id="pw-f"><label class="f">Nueva contraseña<input id="pw-1" type="password" minlength="8" autocomplete="new-password" required></label><label class="f">Repítela<input id="pw-2" type="password" minlength="8" autocomplete="new-password" required></label><p class="note" id="pw-msg">Mínimo 8 caracteres.</p><div class="row"><button class="btn" type="submit" id="pw-y">Guardar</button><button class="btn s" type="button" id="pw-n">Cancelar</button></div></form></div></div>
 <div class="dlg" id="dlg"><div><p id="dlg-t"></p><div class="row"><button class="btn d" id="dlg-y">Confirmar</button><button class="btn s" id="dlg-n">Cancelar</button></div></div></div>
 <script src="supabase.js"></script>
 <script src="config.js"></script>
@@ -684,7 +685,7 @@ $('#wk-days').addEventListener('click',ev=>{const b=ev.target.closest('[data-d]'
 /* ---------- historial y copias ---------- */
 function renderHist(){
  const l=sessList().reverse();
- $('#st-note').innerHTML=(mode==='db'?'Sincronizado con tu cuenta: lo ves igual en el móvil y en el ordenador.':'Sin conexión: trabajando con lo guardado en este dispositivo.'+(lastErr?' Motivo: '+esc(lastErr):''))+(me&&profile&&profile.role!=='coach'&&'share' in profile?`<label class="ck" style="border:0"><input type="checkbox" id="share-t"${profile.share!==false?' checked':''}><span><b>Mi coach puede ver mis datos</b><small>${profile.share!==false?'Tu coach ve tus entrenos, dieta y salud.':'Tus datos son privados: solo los ves tú.'}</small></span></label>`:'')+(me?` <button class="btn s" id="logout" style="margin-inline-start:8px">Cerrar sesión (${esc(me.email)})</button>`:'');
+ $('#st-note').innerHTML=(mode==='db'?'Sincronizado con tu cuenta: lo ves igual en el móvil y en el ordenador.':'Sin conexión: trabajando con lo guardado en este dispositivo.'+(lastErr?' Motivo: '+esc(lastErr):''))+(me&&profile&&profile.role!=='coach'&&'share' in profile?`<label class="ck" style="border:0"><input type="checkbox" id="share-t"${profile.share!==false?' checked':''}><span><b>Mi coach puede ver mis datos</b><small>${profile.share!==false?'Tu coach ve tus entrenos, dieta y salud.':'Tus datos son privados: solo los ves tú.'}</small></span></label>`:'')+(me?` <button class="btn s" id="chpass" style="margin-inline-start:8px">Cambiar contraseña</button><button class="btn s" id="logout" style="margin-inline-start:8px">Cerrar sesión (${esc(me.email)})</button>`:'');
  $('#hist').innerHTML=l.length?l.map(s=>{let n=0,v=0;for(const id in s.ex||{}){const st=exSets(s,id);n+=st.length;v+=vol(st)}const k=s.date+'_'+s.day;return `<div class="hist"><div><b>${esc(dayName(s))}</b> · S${weekOf(s.date)} · ${pd(s.date).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}<br><span class="tag">${n} series · ${f0(v)} kg${s.bw?' · '+f1(s.bw)+' kg peso':''}${s.notes?' · '+esc(s.notes.slice(0,80)):''}</span></div><div class="row"><button class="btn s" data-ed="${esc(k)}">Editar</button><button class="btn d" data-del="${esc(k)}">Borrar</button></div></div>`}).join(''):'<p class="empty">Todavía no hay sesiones. Empieza en Registrar.</p>';
 }
 $('#hist').addEventListener('click',ev=>{
@@ -1459,13 +1460,22 @@ $('#auth').addEventListener('submit',async ev=>{ev.preventDefault();const v=id=>
   if(authMode==='in'){r=await sb.auth.signInWithPassword({email:v('#a-mail'),password:$('#a-pass').value});if(r.error)throw r.error}
   else if(authMode==='up'){r=await sb.auth.signUp({email:v('#a-mail'),password:$('#a-pass').value,options:{data:{name:v('#a-name'),share:$('#a-share')?$('#a-share').checked:true},emailRedirectTo:location.origin+location.pathname}});if(r.error)throw r.error;if(!r.data.session){authMode='in';renderAuth('Cuenta creada. Revisa tu email y pulsa el enlace de confirmación; después entra aquí.');return}}
   else if(authMode==='reset'){r=await sb.auth.resetPasswordForEmail(v('#a-mail'),{redirectTo:location.origin+location.pathname});if(r.error)throw r.error;renderAuth('Si el email existe, te llegará un enlace en unos minutos.');return}
-  else if(authMode==='new'){r=await sb.auth.updateUser({password:$('#a-pass').value});if(r.error)throw r.error;authMode='in';const{data}=await sb.auth.getSession();if(data.session)start(data.session.user);return}
+  else if(authMode==='new'){r=await sb.auth.updateUser({password:$('#a-pass').value});if(r.error)throw r.error;authMode='in';window.history.replaceState(null,'',location.pathname);toast('Contraseña guardada');const{data}=await sb.auth.getSession();if(data.session)start(data.session.user);return}
  }catch(e){const m=String(e.message||e);renderAuth(/Invalid login/i.test(m)?'Email o contraseña incorrectos.':/confirm/i.test(m)?'Confirma tu email antes de entrar (revisa la bandeja de entrada y el spam).':/registered/i.test(m)?'Ese email ya tiene cuenta. Entra o recupera la contraseña.':'No se pudo: '+m)}
  finally{btn.disabled=false}});
 async function logout(){await sb.auth.signOut();location.reload()}
+function pwOpen(){$('#pw-f').reset();$('#pw-msg').textContent='Mínimo 8 caracteres.';$('#pw-dlg').style.display='flex';setTimeout(()=>$('#pw-1').focus(),50)}
+$('#pw-n').addEventListener('click',()=>{$('#pw-dlg').style.display='none'});
+$('#pw-f').addEventListener('submit',async ev=>{ev.preventDefault();const a=$('#pw-1').value,b=$('#pw-2').value,m=$('#pw-msg'),btn=$('#pw-y');
+ if(a.length<8){m.textContent='Tiene que tener al menos 8 caracteres.';return}
+ if(a!==b){m.textContent='Las dos contraseñas no coinciden.';return}
+ btn.disabled=true;m.textContent='Guardando…';
+ try{const{error}=await sb.auth.updateUser({password:a});if(error)throw error;$('#pw-dlg').style.display='none';toast('Contraseña cambiada. La próxima vez entra con la nueva.')}
+ catch(e){const t=String(e.message||e);m.textContent=/different/i.test(t)?'La nueva contraseña tiene que ser distinta de la actual.':/weak|short|characters/i.test(t)?'Contraseña demasiado débil: usa al menos 8 caracteres, mejor con números.':/session|network|fetch/i.test(t)?'Necesitas conexión a internet. Prueba otra vez.':'No se pudo: '+t}
+ finally{btn.disabled=false}});
 document.addEventListener('change',async ev=>{if(ev.target.id!=='share-t')return;const v=ev.target.checked;const{error}=await sb.from('profiles').update({share:v}).eq('id',me.id);if(error){toast('No se pudo cambiar: '+error.message);ev.target.checked=!v;return}profile.share=v;toast(v?'Tu coach puede ver tus datos':'Tus datos ahora son privados');renderTab()});
 document.addEventListener('click',ev=>{const tp=ev.target.closest('[data-tpl]');if(tp){const t=TPL[tp.dataset.tpl];ask(`¿Cargar la plantilla ${t.n}? Sustituye los días de este bloque (tus sesiones guardadas se mantienen).`,()=>{ed.blocks[edB].days=clone(t.days);mark();renderPlan();toast('Plantilla cargada: revisa y pulsa Guardar plan')},'Cargar');return}
-{const g=ev.target.closest('[data-go]');if(g){ev.preventDefault();show(g.dataset.go);return}}if(ev.target.id==='go-plan'){const b=document.querySelector('nav [data-t="plan"]')||document.querySelector('[data-t="plan"]');if(b)b.click();return}if(ev.target.id==='logout')ask('¿Cerrar sesión en este dispositivo?',logout,'Cerrar sesión');if(ev.target.id==='copy-plan')copyPlan()});
+{const g=ev.target.closest('[data-go]');if(g){ev.preventDefault();show(g.dataset.go);return}}if(ev.target.id==='go-plan'){const b=document.querySelector('nav [data-t="plan"]')||document.querySelector('[data-t="plan"]');if(b)b.click();return}if(ev.target.id==='chpass'){pwOpen();return}if(ev.target.id==='logout')ask('¿Cerrar sesión en este dispositivo?',logout,'Cerrar sesión');if(ev.target.id==='copy-plan')copyPlan()});
 async function copyPlan(){if(!profile||profile.role!=='coach'||uid===me.id)return;
  const{data}=await sb.from('docs').select('data').match({user_id:me.id,col:'config',id:'main'}).maybeSingle();if(!data){toast('Primero guarda tu propio plan');return}
  ask('¿Copiar tu plan de entreno a este atleta? Se sustituyen sus bloques y sesiones; su dieta y terapia no se tocan, y su historial se conserva.',async()=>{const c=clone(S.cfg);c.blocks=clone(data.data.blocks);c.start=c.start||today();await saveCfg(c);ed=null;refresh();toast('Plan copiado')},'Copiar')}
@@ -1475,10 +1485,11 @@ $('#date').value=cur.date;
 (async()=>{
  const C=window.APP_CONFIG||{};
  if(!window.supabase||!C.url||!C.key){$('#auth').hidden=false;$('#auth-box').innerHTML='<h1>Falta configurar</h1><p class="sub">Rellena config.js con la URL y la clave pública de tu proyecto de Supabase.</p>';return}
+ {const h=location.hash+location.search;if(/type=recovery/.test(h))authMode='new';else if(/error_code=otp_expired|error=access_denied/.test(h)){window.history.replaceState(null,'',location.pathname);authMode='reset';renderAuth('El enlace ha caducado o ya se usó. Escribe tu email y te mandamos otro.')}}
  sb=supabase.createClient(C.url,C.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
  sb.auth.onAuthStateChange((ev,s)=>{if(ev==='PASSWORD_RECOVERY'){authMode='new';renderAuth()}else if(ev==='SIGNED_IN'&&!me&&s&&authMode!=='new')start(s.user)});
  const{data}=await sb.auth.getSession();
- if(data.session&&authMode!=='new')start(data.session.user);else if(!data.session)renderAuth();
+ if(data.session&&authMode!=='new')start(data.session.user);else if(authMode==='new'&&!data.session){authMode='reset';renderAuth('El enlace ha caducado o ya se usó. Escribe tu email y te mandamos otro.')}else if(authMode==='new')renderAuth();else if(!data.session&&authMode!=='reset')renderAuth();
  addEventListener('online',()=>{flushQ();pull()});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me)pull()});
  setInterval(()=>{if(document.visibilityState==='visible'&&me&&!typing())pull()},90000);
