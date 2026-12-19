@@ -791,7 +791,7 @@ const TYPES={low:'Low',high:'High',rest:'Rest'};
 const DEF_FOODS=[['avena',375,13,59,7],['crema de arroz',360,7,80,1],['cereales',375,8,80,3],['arroz',355,7,78,0.6],['patata',80,2,17,0.1],['boniato',86,1.6,20,0.1],['pan',265,9,49,3.2],['pasta',355,12,72,1.5],['claras',52,10.9,0.7,0.2],['huevo',72,6.3,0.4,4.8,1],['pollo',115,23,0,2],['pavo',110,24,0,1.5],['carne roja magra',130,21,0,5],['ternera',130,21,0,5],['carne roja grasa',220,19,0,16],['salmón',208,20,0,13],['atún',110,25,0,1],['merluza',80,17,0,1.5],['whey',380,78,6,6],['caseína',360,80,5,2],['plátano',107,1.3,27,0.4,1],['frutos rojos',50,0.8,10,0.3],['fruta',50,0.5,12,0.2],['manzana',52,0.3,14,0.2],['vegetales',25,1.5,4,0.2],['verduras',25,1.5,4,0.2],['aove',820,0,0,91],['aceite',820,0,0,91],['mantequilla de almendras',614,21,19,56],['mantequilla de cacahuete',590,25,20,50],['frutos secos',600,20,15,52],['aguacate',160,2,9,15],['queso fresco batido',46,8,3.5,0.2],['yogur griego',97,9,4,5],['leche',47,3.3,4.8,1.6],['ciclodextrina',380,0,95,0],['map',0,0,0,0],['creatina',0,0,0,0],['citrulina',0,0,0,0],['beta alanina',0,0,0,0],['sal',0,0,0,0]];
 const foods=()=>(S.cfg&&Array.isArray(S.cfg.foods)&&S.cfg.foods.length)?S.cfg.foods:DEF_FOODS;
 const nrm=t=>String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-function findFood(name){const n=' '+nrm(name).replace(/[^a-z0-9 ]/g,' ')+' ';let best=null;for(const f of foods()){const k=nrm(f[0]);const ks=[k,k.replace(/s$/,'')];if(ks.some(x=>x&&(n.includes(' '+x+' ')||n.includes(' '+x+'s ')||n.includes(' '+x+'es ')))&&(!best||k.length>nrm(best[0]).length))best=f}return best}
+function findFood(name){const n0=' '+nrm(name).replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ')+' ';const n=n0+n0.replace(/ de /g,' ');let best=null;for(const f of foods()){const k=nrm(f[0]);const ks=[k,k.replace(/s$/,''),k.replace(/ de /g,' ')];if(ks.some(x=>x&&(n.includes(' '+x+' ')||n.includes(' '+x+'s ')||n.includes(' '+x+'es ')))&&(!best||k.length>nrm(best[0]).length))best=f}return best}
 function parseItem(txt){
  let t=String(txt).trim().replace(/^hasta\s+/i,'');
  t=t.split(/\s+o\s+(?=\d)/i)[0];
@@ -1075,8 +1075,9 @@ function renderNutriEd(){
  const N=L[nvSel].v,P=prot();const b=blockFor(today());{const key=JSON.stringify([N.meals,N.sup]);if(!nvD||nvD.sel!==nvSel||(!nvD.dirty&&nvD.key!==key))nvD={sel:nvSel,key,meals:Object.fromEntries(Object.keys(TYPES).map(t=>[t,toRows(N.meals[t])])),sup:toRows(N.sup)}};
  $('#p-nutri').innerHTML=`<h2>Dieta y suplementación</h2><p class="sub">Cada ajuste es una versión nueva con su fecha de inicio. Las versiones anteriores se guardan, y cada día usa la dieta que tocaba en esa fecha.</p>
  <div class="chips">${L.map(({v,i})=>`<button class="chip" data-nv="${i}" aria-pressed="${i===nvSel}">${esc(nvName(v))}${i===curI?' · actual':''}</button>`).join('')}</div>
- <div class="row"><label class="f">Nombre de esta versión<input id="nv-n" value="${esc(nvName(N))}"></label>${nvSel?`<label class="f">Empieza el<input type="date" id="nv-from" value="${esc(N.from||today())}"></label>`:'<span class="sub" style="margin:0">Desde el inicio de la temporada</span>'}<button class="btn s" id="nv-dup">Nuevo ajuste (copiar esta)</button><button class="btn s" id="nv-new">Nueva dieta en blanco</button>${nvSel?'<button class="btn d" id="nv-del">Quitar versión</button>':''}</div>
+ <div class="row"><label class="f">Nombre de esta versión<input id="nv-n" value="${esc(nvName(N))}"></label>${nvSel?`<label class="f">Empieza el<input type="date" id="nv-from" value="${esc(N.from||today())}"></label>`:'<span class="sub" style="margin:0">Desde el inicio de la temporada</span>'}<button class="btn s" id="nv-dup">Nuevo ajuste (copiar esta)</button><button class="btn s" id="nv-new">Nueva dieta en blanco</button><label class="btn s" style="cursor:pointer">Subir PDF de dieta<input type="file" accept="application/pdf,.pdf" id="nv-pdf" hidden></label>${nvSel?'<button class="btn d" id="nv-del">Quitar versión</button>':''}</div>
  
+ <div id="nv-imp"></div>
  <div class="nvt" id="nv-tabs">${[...Object.keys(TYPES),'sup'].map(t=>`<button class="chip" data-nt="${t}" aria-pressed="${t===nvT}">${t==='sup'?'Suplementos':TYPES[t]+' day'}</button>`).join('')}</div>
  <div id="nv-ed"></div><datalist id="nv-fl">${foods().map(f=>`<option value="${esc(f[0])}">`).join('')}</datalist>
  <div class="row" style="margin-top:10px">${Object.keys(TYPES).map(t=>`<label class="f">Pasos ${TYPES[t]}<input inputmode="numeric" data-n="steps.${t}" value="${(N.steps||{})[t]||''}" style="width:8em"></label>`).join('')}</div>
@@ -1086,8 +1087,71 @@ function renderNutriEd(){
  <details class="nt" style="margin-top:14px"><summary>Alimentos (calorías y macros)</summary><p class="sub" style="margin-top:6px">Una línea por alimento: nombre | kcal | proteína | carbos | grasas, por 100 g en crudo. Si se cuenta por unidades (huevo, plátano) añade "| ud" y pon los valores de una unidad.</p><textarea rows="10" data-n="foods">${esc(foods().map(f=>f.slice(0,5).join(' | ')+(f[5]?' | ud':'')).join('\n'))}</textarea></details>
  <div class="row" style="margin-top:12px"><button class="btn" id="n-save">Guardar ${esc(nvName(N))}${showT?' y terapia':''}</button></div>
  <h2 style="margin-top:22px">Historial de ajustes</h2><p class="sub">Calorías y macros de cada versión por tipo de día, y cuánto cambió respecto a la anterior.</p>${dietHist()}`;
- renderNvEd();
+ renderNvEd();renderImp();
 }
+/* importar dieta desde el PDF del nutricionista: tabla LOW/HIGH/REST DAY, intra, suplementación y cardio (pasos) */
+let pdfjsP=null;
+async function pdfItems(file){if(!pdfjsP)pdfjsP=import('./vendor/pdf.min.mjs').then(m=>{m.GlobalWorkerOptions.workerSrc='./vendor/pdf.worker.min.mjs';return m});const pdfjs=await pdfjsP;
+ const doc=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;const out=[];
+ for(let i=1;i<=doc.numPages;i++){const pg=await doc.getPage(i);const vp=pg.getViewport({scale:1});const tc=await pg.getTextContent();for(const it of tc.items){const t=String(it.str||'').replace(/[\u200b\u00ad\ufeff]/g,'').trim();if(t)out.push({p:i,x:it.transform[4],y:vp.height-it.transform[5],s:t})}}
+ return out}
+const isBul=t=>/^[-•·–—▪●◦*]$/.test(t);
+function bulletLists(its,hx){/* its de una zona: devuelve [{y,txt}] juntando líneas que siguen a una viñeta */
+ its=its.slice().sort((a,b)=>a.y-b.y||a.x-b.x);const bul=its.filter(o=>isBul(o.s));const res=[];
+ for(const o of its){if(isBul(o.s))continue;let t=o.s;let nb=bul.some(b=>Math.abs(b.y-o.y)<3&&b.x<o.x);if(/^[-•·–—▪●]\s+/.test(t)){t=t.replace(/^[-•·–—▪●]\s+/,'');nb=true}
+  const last=res[res.length-1];if(nb||!last)res.push({y:o.y,txt:t});else if(Math.abs(last.yl-o.y)<3)last.txt+=' '+t;else last.txt+=' '+t;res[res.length-1].yl=o.y}
+ return res.map(r=>r.txt.replace(/\s+/g,' ').trim())}
+const capW=t=>{t=t.toLowerCase().replace(/\s+/g,' ').trim();return t.charAt(0).toUpperCase()+t.slice(1)};
+function pdfDiet(items){
+ const H={};for(const t of ['low','high','rest'])H[t]=items.find(o=>new RegExp('^'+t+'\\s*day$','i').test(o.s));
+ if(!H.low||!H.high)return null;const hp=H.low.p,hy=H.low.y;
+ const cols=Object.entries(H).filter(([,h])=>h&&h.p===hp&&Math.abs(h.y-hy)<5).map(([t,h])=>({t,x:h.x})).sort((a,b)=>a.x-b.x);
+ const stop=items.find(o=>o.p===hp&&o.y>hy&&/^(suplementaci|cardio$)/i.test(o.s));const yEnd=stop?stop.y-2:1e9;
+ const tab=items.filter(o=>o.p===hp&&o.y>hy+4&&o.y<yEnd);const left=cols[0].x-8;
+ const labs=tab.filter(o=>o.x<left).sort((a,b)=>a.y-b.y);const grp=[];for(const l of labs){const g=grp[grp.length-1];if(g&&l.y-g.ye<=16){g.n+=' '+l.s;g.ye=l.y}else grp.push({y:l.y,ye:l.y,n:l.s})}
+ const meals={low:[],high:[],rest:[]};
+ grp.forEach((g,gi)=>{const y1=grp[gi+1]?grp[gi+1].y-3:1e9;const zone=tab.filter(o=>o.x>=left&&o.y>=g.y-3&&o.y<y1);
+  for(const c of cols){const ci=cols.indexOf(c);const x1=cols[ci+1]?cols[ci+1].x-20:1e9;const it=bulletLists(zone.filter(o=>o.x>=c.x-20&&o.x<x1));if(it.length)meals[c.t].push([capW(g.n),it])}});
+ const sup=[];const sh=items.find(o=>/^suplementaci/i.test(o.s));const ch=items.find(o=>/^cardio$/i.test(o.s));
+ const after=(o,a)=>o.p>a.p||(o.p===a.p&&o.y>a.y+2),before=(o,b)=>!b||o.p<b.p||(o.p===b.p&&o.y<b.y-2);
+ if(sh){const z=items.filter(o=>after(o,sh)&&before(o,ch));const hx=Math.min(...z.map(o=>o.x));const heads=z.filter(o=>!isBul(o.s)&&o.x<=hx+6&&!z.some(b=>isBul(b.s)&&Math.abs(b.y-o.y)<3&&b.x<o.x));
+  heads.forEach((h,i)=>{const nx=heads[i+1];const zz=z.filter(o=>o!==h&&after(o,{p:h.p,y:h.y-2.5})&&(!nx||before(o,{p:nx.p,y:nx.y+2.5}))&&o.x>hx+6);const it=bulletLists(zz);sup.push([h.s.replace(/\s+/g,' ').trim(),it])})}
+ const steps={};if(ch){const z=items.filter(o=>after(o,ch));let cur=null;for(const o of z.sort((a,b)=>a.p-b.p||a.y-b.y)){const m=o.s.match(/^(low|high|rest)\s*day$/i);if(m){cur=m[1].toLowerCase();continue}
+  const k=o.s.match(/(\d+(?:[.,]\d+)?)\s*k\b/i)||o.s.match(/(\d{1,3}(?:[.,]\d{3})+|\d{4,})\s*pasos/i);if(cur&&k&&steps[cur]==null){steps[cur]=/k/i.test(k[0])?Math.round(parseFloat(k[1].replace(',','.'))*1000):parseInt(k[1].replace(/[.,]/g,''))}}}
+ return {meals,sup,steps}}
+const looseK=t=>nrm(t).replace(/[()]/g,' ').replace(/\b(de|del|opcional)\b/g,' ').replace(/mcgr/g,'mcg').replace(/\biu\b/g,'ui').replace(/\bvit\b/g,'vitamina').replace(/[^a-z0-9]+/g,'');
+function keepNames(cur,nw){/* conserva tus nombres y textos cuando lo del PDF es lo mismo escrito distinto */
+ return nw.map(([n,it],i)=>{let m=cur.find(c=>looseK(c[0])===looseK(n));if(!m&&cur.length===nw.length)m=cur[i];
+  return [m?m[0]:n,it.map(x=>{const e=m&&m[1].find(y=>looseK(y)===looseK(x));return e||x})]})}
+let nvImp=null;
+function impDiff(a,b){/* a: actual, b: nuevo -> lista de cambios legibles */
+ const out=[];const fk=x=>looseK(itParse(x).f.split(/\s+o\s+/i)[0]);
+ for(const [n,it] of b){const m=a.find(c=>c[0]===n);if(!m){out.push(['+','Comida nueva: '+n,it.join(', ')]);continue}
+  const old=m[1].filter(x=>!it.includes(x)),nw=it.filter(x=>!m[1].includes(x));
+  for(const x of nw){const o=old.find(y=>fk(y)===fk(x));if(o){old.splice(old.indexOf(o),1);out.push(['~',n,o+' → '+x])}else out.push(['+',n,'Añadido: '+x])}
+  for(const x of old)out.push(['-',n,'Quitado: '+x])}
+ for(const [n] of a)if(!b.some(c=>c[0]===n))out.push(['-','Comida quitada',n]);
+ return out}
+function renderImp(){const el=$('#nv-imp');if(!el)return;if(!nvImp){el.innerHTML='';return}
+ if(nvImp.err){el.innerHTML=`<div class="note" style="margin:10px 0">${esc(nvImp.err)}</div>`;return}
+ const C=nvImp.cur,N=nvImp.res;const kc=(v,t)=>sumM((v.meals[t]||[]).map(([,it])=>macros(it))).k;
+ const sec=Object.keys(TYPES).map(t=>{const d=impDiff(C.meals[t]||[],N.meals[t]);const k0=kc(C,t),k1=kc(N,t);return `<div style="margin-top:10px"><b>${TYPES[t]} day</b> <span class="sub" style="margin:0">${f0(k0)} → ${f0(k1)} kcal${Math.round(k1-k0)?` (${k1>k0?'+':''}${f0(k1-k0)})`:''}</span>${d.length?d.map(([s,a,b])=>`<div style="font-size:14px;margin-top:4px"><span style="color:${s==='+'?'var(--up)':s==='-'?'var(--down)':'var(--ord)'};font-weight:700">${s==='~'?'↻':s}</span> ${esc(a)}: ${esc(b)}</div>`).join(''):'<div class="sub" style="margin:2px 0 0">Sin cambios</div>'}</div>`}).join('');
+ const ds2=impDiff(C.sup||[],N.sup);const st=Object.keys(TYPES).filter(t=>(N.steps[t]||0)!==((C.steps||{})[t]||0));
+ el.innerHTML=`<div class="card" style="margin:12px 0;border-color:var(--ord)"><h2>Cambios del PDF</h2><p class="sub">${esc(nvImp.file)}. Revisa lo que cambia respecto a ${esc(nvName(C))}. Al crear el ajuste, tu dieta actual queda guardada en el historial.</p>
+ ${sec}<div style="margin-top:10px"><b>Suplementos</b>${ds2.length?ds2.map(([s,a,b])=>`<div style="font-size:14px;margin-top:4px"><span style="font-weight:700;color:${s==='+'?'var(--up)':s==='-'?'var(--down)':'var(--ord)'}">${s==='~'?'↻':s}</span> ${esc(a)}: ${esc(b)}</div>`).join(''):'<div class="sub" style="margin:2px 0 0">Sin cambios</div>'}</div>
+ <div style="margin-top:10px"><b>Pasos</b><div class="sub" style="margin:2px 0 0">${st.length?st.map(t=>`${TYPES[t]}: ${f0((C.steps||{})[t]||0)} → ${f0(N.steps[t])}`).join(' · '):'Sin cambios'}</div></div>
+ <div class="row" style="margin-top:12px"><label class="f">Nombre<input id="imp-n" value="${esc(nvImp.n)}"></label><label class="f">Empieza el<input type="date" id="imp-from" value="${esc(nvImp.from)}"></label><button class="btn" id="imp-ok">Crear ajuste</button><button class="btn s" id="imp-no">Cancelar</button></div></div>`;
+}
+async function importPdf(file){nvImp={err:'Leyendo el PDF…'};renderImp();
+ try{const items=await pdfItems(file);const r=pdfDiet(items);
+  if(!r||!Object.values(r.meals).some(a=>a.length)){nvImp={err:'No he encontrado la tabla de comidas (columnas LOW DAY, HIGH DAY y REST DAY) en este PDF. Puedes pegar la dieta con "Editar como texto".'};renderImp();return}
+  const L=nvList();const cur=L[L.length-1].v;
+  const res={meals:{},sup:r.sup.length?keepNames(cur.sup||[],r.sup):clone(cur.sup||[]),steps:Object.assign({},cur.steps||{},r.steps),map:clone(cur.map||{})};
+  for(const t of Object.keys(TYPES))res.meals[t]=r.meals[t].length?keepNames(cur.meals[t]||[],r.meals[t]):clone(cur.meals[t]||[]);
+  const last=cur.from&&cur.from>=today()?ds(new Date(pd(cur.from).getTime()+864e5)):today();
+  nvImp={cur,res,file:file.name,n:'Ajuste '+fmtD(last),from:last};renderImp();$('#nv-imp').scrollIntoView({behavior:'smooth',block:'start'})}
+ catch(e){console.error(e);nvImp={err:'No he podido leer el PDF: '+String(e&&e.message||e).slice(0,120)};renderImp()}}
+$('#p-nutri').addEventListener('change',ev=>{if(ev.target.id==='nv-pdf'){const f=ev.target.files&&ev.target.files[0];ev.target.value='';if(f){if(nvD&&nvD.dirty){toast('Primero pulsa Guardar para no perder tus cambios');return}importPdf(f)}}});
 /* editor visual de comidas: cada comida con sus alimentos en filas (cantidad, unidad, alimento) */
 let nvD=null,nvT='high';
 const UNITS=['gr','ud','ml','mg','mcg','UI','kg'];
@@ -1118,6 +1182,9 @@ $('#p-nutri').addEventListener('input',ev=>{const t=ev.target;if(!nvD)return;con
 async function nvStore(c){nvD=null;await saveCfg(c);if(ed){ed.nutri=c.nutri;ed.nutriV=c.nutriV;ed.prot=c.prot;if(c.foods)ed.foods=c.foods}dayDraft=null;renderNutriEd();if(typeof renderHealth==='function'&&tab==='prog')renderHealth()}
 const nvPick=v=>({meals:clone(v.meals||{low:[],high:[],rest:[]}),sup:clone(v.sup||[]),steps:clone(v.steps||{}),map:clone(v.map||{})});
 $('#p-nutri').addEventListener('click',async ev=>{
+ if(ev.target.id==='imp-no'){nvImp=null;renderImp();return}
+ if(ev.target.id==='imp-ok'&&nvImp&&nvImp.res){const fr=$('#imp-from').value;if(!fr){toast('Pon la fecha de inicio');return}if((S.cfg.nutriV||[]).some(v=>v.from===fr)){toast('Ya hay otra versión que empieza ese día');return}
+  const c=clone(S.cfg);const vs=c.nutriV||(c.nutriV=[]);const id='nv'+Date.now();vs.push(Object.assign({id,n:($('#imp-n').value||'').trim()||nvImp.n,from:fr},clone(nvImp.res)));nvImp=null;await nvStore(c);nvSel=Math.max(0,nutriVs().findIndex(v=>v.id===id));renderNutriEd();toast('Ajuste creado con los datos del PDF');return}
  const tg=ev.target.closest('[data-nt],[data-iadd],[data-idel],[data-mdel],[data-mup],#nv-madd,#nv-txtap');
  if(tg&&nvD){const L=nvList2();const d=tg.dataset;
   if(d.nt){nvT=d.nt;document.querySelectorAll('#nv-tabs [data-nt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.nt===nvT));renderNvEd();return}
