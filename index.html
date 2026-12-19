@@ -283,6 +283,7 @@ td.n{white-space:nowrap}
    </div>
    <div class="blk" id="p-blocks"></div>
    <div class="row" id="p-bctl"></div>
+   <div id="pimp"></div>
   </div>
   <div class="card" id="p-edit"></div>
   <div class="card" id="p-nutri"></div>
@@ -736,7 +737,7 @@ function renderPlan(){
  $('#p-start').value=ed.start;$('#p-total').value=ed.total;
  let w=1;$('#p-blocks').innerHTML=ed.blocks.map((b,i)=>{const t=`<button class="chip" data-b="${i}" aria-pressed="${i===edB}">${esc(b.n)}<small>sem. ${w}-${w+b.w-1}</small></button>`;w+=b.w;return t}).join('');
  const b=ed.blocks[edB];const left=ed.total-ed.blocks.reduce((a,x)=>a+x.w,0);
- $('#p-bctl').innerHTML=`<label class="f">Nombre del bloque<input id="pb-n" value="${esc(b.n)}"></label><label class="f">Semanas<input id="pb-w" type="number" inputmode="numeric" min="1" value="${b.w}" style="width:7em"></label><button class="btn s" id="pb-dup">Nuevo bloque (copiar este)</button>${ed.blocks.length>1?'<button class="btn d" id="pb-del">Quitar bloque</button>':''}<span class="sub" style="margin:0">${left>0?`Quedan ${left} semanas sin planificar de las ${ed.total}.`:left<0?`Los bloques suman ${-left} semanas más que la temporada.`:'Temporada completa.'}</span>`;
+ $('#p-bctl').innerHTML=`<label class="f">Nombre del bloque<input id="pb-n" value="${esc(b.n)}"></label><label class="f">Semanas<input id="pb-w" type="number" inputmode="numeric" min="1" value="${b.w}" style="width:7em"></label><button class="btn s" id="pb-dup">Nuevo bloque (copiar este)</button><label class="btn s" style="cursor:pointer">Subir PDF de entreno<input type="file" accept="application/pdf,.pdf" id="pe-pdf" hidden></label>${ed.blocks.length>1?'<button class="btn d" id="pb-del">Quitar bloque</button>':''}<span class="sub" style="margin:0">${left>0?`Quedan ${left} semanas sin planificar de las ${ed.total}.`:left<0?`Los bloques suman ${-left} semanas más que la temporada.`:'Temporada completa.'}</span>`;
  $('#p-edit').innerHTML=`<h2>${esc(b.n)}: sesiones y ejercicios</h2><p class="sub">Los días se hacen en este orden y se repiten. Si cambias un ejercicio por otro distinto, quítalo y añade uno nuevo, para que su progreso empiece de cero; si solo ajustas series o reps, edítalo y su historial sigue.</p>`+b.days.map((d,di)=>`<div class="dayh"><input data-p="d.${di}.n" value="${esc(d.n)}" aria-label="Nombre del día"><button class="ib" data-a="dup" data-di="${di}" title="Subir">↑</button><button class="ib" data-a="ddown" data-di="${di}" title="Bajar">↓</button><button class="btn d" data-a="ddel" data-di="${di}">Quitar día</button></div>`+d.ex.map((e,xi)=>{const k=`x.${di}.${xi}.`;const ts=isTS(e);return `<div class="pe"><div class="row"><input class="nm" data-p="${k}n" value="${esc(e.n)}" aria-label="Ejercicio"><select data-p="${k}m" aria-label="Músculo">${MUS.map(m=>`<option${m===e.m?' selected':''}>${m}</option>`).join('')}</select><select data-p="${k}type" aria-label="Tipo"><option value="ts"${ts?' selected':''}>Top set + back off</option><option value="s"${ts?'':' selected'}>Series rectas</option></select><button class="ib" data-a="up" data-di="${di}" data-xi="${xi}" title="Subir">↑</button><button class="ib" data-a="down" data-di="${di}" data-xi="${xi}" title="Bajar">↓</button><button class="ib" data-a="xdel" data-di="${di}" data-xi="${xi}" title="Quitar" aria-label="Quitar ejercicio">✕</button></div>
  <div class="pg">${ts?`<label class="f">TS reps mín<input inputmode="numeric" data-p="${k}ts.0" value="${e.ts[0]}"></label><label class="f">TS reps máx<input inputmode="numeric" data-p="${k}ts.1" value="${e.ts[1]}"></label><label class="f">TS RIR<input inputmode="numeric" data-p="${k}ts.2" value="${e.ts[2]}"></label><label class="f">Nº back off<input inputmode="numeric" data-p="${k}boN" value="${e.boN||0}"></label><label class="f">BO reps mín<input inputmode="numeric" data-p="${k}bo.0" value="${(e.bo||e.ts)[0]}"></label><label class="f">BO reps máx<input inputmode="numeric" data-p="${k}bo.1" value="${(e.bo||e.ts)[1]}"></label><label class="f">BO RIR<input inputmode="numeric" data-p="${k}bo.2" value="${(e.bo||e.ts)[2]}"></label>`:`<label class="f">Series<input inputmode="numeric" data-p="${k}s" value="${e.s}"></label><label class="f">Reps mín<input inputmode="numeric" data-p="${k}r.0" value="${e.r[0]}"></label><label class="f">Reps máx (0 = fallo)<input inputmode="numeric" data-p="${k}r.1" value="${e.r[1]}"></label><label class="f">RIR<input inputmode="numeric" data-p="${k}r.2" value="${e.r[2]}"></label>`}</div>
  <input class="adj" data-p="${k}nt" value="${esc(e.nt||'')}" placeholder="Notas técnicas" aria-label="Notas técnicas"></div>`}).join('')+`<button class="btn s" data-a="xadd" data-di="${di}">+ Añadir ejercicio a ${esc(d.n)}</button>`).join('')+`<div style="margin-top:18px"><button class="btn s" data-a="dadd">+ Añadir día</button></div>`;
@@ -1152,6 +1153,59 @@ async function importPdf(file){nvImp={err:'Leyendo el PDF…'};renderImp();
   nvImp={cur,res,file:file.name,n:'Ajuste '+fmtD(last),from:last};renderImp();$('#nv-imp').scrollIntoView({behavior:'smooth',block:'start'})}
  catch(e){console.error(e);nvImp={err:'No he podido leer el PDF: '+String(e&&e.message||e).slice(0,120)};renderImp()}}
 $('#p-nutri').addEventListener('change',ev=>{if(ev.target.id==='nv-pdf'){const f=ev.target.files&&ev.target.files[0];ev.target.value='';if(f){if(nvD&&nvD.dirty){toast('Primero pulsa Guardar para no perder tus cambios');return}importPdf(f)}}});
+/* importar plan de entreno desde PDF: títulos de día (PUSH A, PULL…) y tabla ejercicio | series | notas */
+const PRE_RX=/^(\d+\s*)?(TS|BO)\b|^\d+\s*[x×]\s*(\d|fallo)/i;
+function guessM(n){const t=nrm(n);const R=[[/reversa|posterior|face pull/,'Hombro'],[/triceps|fondos|press frances/,'Tríceps'],[/curl|biceps/,'Bíceps'],[/lateral|hombro|militar|press militar/,'Hombro'],[/aductor/,'Aductores'],[/gemelo|soleo/,'Gemelo'],[/hip|gluteo|patada/,'Glúteo'],[/femoral|rdl|peso muerto|good morning/,'Femoral'],[/cuadriceps|squat|sentadilla|prensa|hack|zancada|bulgara|extension(es)? de pierna/,'Cuádriceps'],[/remo|jalon|dominada|pullover|espalda/,'Espalda'],[/press|aperturas|pec dek|pecho|cruce/,'Pecho'],[/crunch|abdominal|plancha/,'Abdomen']];for(const[r,m]of R)if(r.test(t))return m;return 'Otro'}
+function parsePres(lines){const e={};for(const l of lines){let m;
+ if(m=l.match(/^TS\s*(\d+)(?:\s*-\s*(\d+))?\s*(?:RIR\s*(\d+))?/i))e.ts=T(+m[1],+(m[2]||m[1]),+(m[3]||0));
+ else if(m=l.match(/^(\d+)?\s*BO\s*(\d+)(?:\s*-\s*(\d+))?\s*(?:RIR\s*(\d+))?/i)){e.bo=T(+m[2],+(m[3]||m[2]),+(m[4]||0));e.boN=+(m[1]||1)}
+ else if(m=l.match(/^(\d+)\s*[x×]\s*(?:(\d+)(?:\s*-\s*(\d+))?|fallo)\s*(?:RIR\s*(\d+))?/i)){e.s=+m[1];e.r=m[2]?T(+m[2],+(m[3]||m[2]),+(m[4]||0)):T(0,0,0)}}
+ if(e.ts){if(!e.bo)e.bo=clone(e.ts);if(e.boN==null)e.boN=0;delete e.s;delete e.r}return e}
+function pdfTraining(items){
+ const isHead=o=>o.x>180&&o.s.length<=24&&/^[A-ZÁÉÍÓÚÑ0-9 ]+$/.test(o.s)&&/[A-Z]/.test(o.s)&&!PRE_RX.test(o.s)&&!items.some(b=>b!==o&&b.p===o.p&&Math.abs(b.y-o.y)<3);
+ const heads=items.filter(isHead);const days=[];
+ heads.forEach((h,hi)=>{const nx=heads[hi+1];const inS=o=>(o.p>h.p||(o.p===h.p&&o.y>h.y+2))&&(!nx||o.p<nx.p||(o.p===nx.p&&o.y<nx.y-2));
+  const z=items.filter(o=>inS(o)&&!/d[ií]a de descanso/i.test(o.s));const pre=z.filter(o=>PRE_RX.test(o.s));if(!pre.length)return;
+  const ord=o=>o.p*1e4+o.y;const px=Math.min(...pre.map(o=>o.x));
+  const starts=pre.filter(o=>!/^(\d+\s*)?BO\b/i.test(o.s)).sort((a,b)=>ord(a)-ord(b));
+  const rest=z.filter(o=>o.x>px+10&&!PRE_RX.test(o.s));const nxc=rest.length?Math.min(...rest.map(o=>o.x)):1e9;
+  const ex=starts.map((st,i)=>{const a=ord(st)-4,b=starts[i+1]?ord(starts[i+1])-4:1e12;const zz=z.filter(o=>ord(o)>=a&&ord(o)<b).sort((x,y)=>ord(x)-ord(y)||x.x-y.x);
+   const n=zz.filter(o=>o.x<px-5).map(o=>o.s).join(' ').replace(/\s+/g,' ').replace(/[.\s]+$/,'').trim();
+   const pl=zz.filter(o=>o.x>=px-5&&o.x<nxc-5&&PRE_RX.test(o.s)).map(o=>o.s);const nt=zz.filter(o=>o.x>=nxc-5).map(o=>o.s).join(' ').replace(/\s+/g,' ').trim();
+   return Object.assign({n,nt},parsePres(pl))}).filter(e=>e.n);
+  if(ex.length)days.push({n:capW(h.s).replace(/\b([a-z])$/,c=>c.toUpperCase()),ex})});
+ return days}
+let peImp=null;
+const lev=(a,b)=>{if(Math.abs(a.length-b.length)>2)return 9;let p=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[b.length]};
+function peMatch(n,pool){const k=looseK(n);let best=null,fz=null;for(const e of pool){const q=looseK(e.n);if(q===k)return e;if(!best&&Math.min(q.length,k.length)>=8&&(k.startsWith(q)||q.startsWith(k)))best=e;if(!fz&&k.length>=6&&lev(k,q)<=2)fz=e}return best||fz}
+function buildBlock(pd0,curB){const pool=[...ed.blocks.slice().reverse().flatMap(b=>b.days.flatMap(d=>d.ex))];
+ return pd0.map(d=>{const od=curB.days.find(x=>looseK(x.n)===looseK(d.n));
+  return {id:od?od.id:newId('d'),n:od?od.n:d.n,ex:d.ex.map(e=>{const m=peMatch(e.n,pool);const o={id:m?m.id:newId('e'),n:m?m.n:e.n,m:m?m.m:guessM(e.n)};if(e.ts){o.ts=e.ts;o.bo=e.bo;o.boN=e.boN}else{o.s=e.s||1;o.r=e.r||T(0,0,0)}o.nt=e.nt||(m&&m.nt)||'';return o})}})}
+function renderPeImp(){const el=$('#pimp');if(!el)return;if(!peImp){el.innerHTML='';return}
+ if(peImp.err){el.innerHTML=`<div class="note" style="margin:10px 0">${esc(peImp.err)}</div>`;return}
+ const cb=ed.blocks[edB];const nb=peImp.days;const ln=(c,t)=>`<div style="font-size:14px;margin-top:4px"><span style="font-weight:700;color:${c==='+'?'var(--up)':c==='-'?'var(--down)':'var(--ord)'}">${c==='~'?'↻':c}</span> ${t}</div>`;
+ const sec=nb.map(d=>{const od=cb.days.find(x=>x.id===d.id);if(!od)return `<div style="margin-top:10px"><b>${esc(d.n)}</b> <span class="sub" style="margin:0">día nuevo, ${d.ex.length} ejercicios</span>${d.ex.map(e=>ln('+',esc(e.n)+' · '+esc(pres(e)))).join('')}</div>`;
+  const out=[];for(const e of d.ex){const o=od.ex.find(x=>x.id===e.id);if(!o)out.push(ln('+','Nuevo: '+esc(e.n)+' · '+esc(pres(e))+(e.m==='Otro'?'':' <span class="sub" style="margin:0">('+esc(e.m)+')</span>')));else if(pres(o)!==pres(e))out.push(ln('~',esc(e.n)+': '+esc(pres(o))+' → '+esc(pres(e))))}
+  for(const o of od.ex)if(!d.ex.some(e=>e.id===o.id))out.push(ln('-','Quitado: '+esc(o.n)));
+  const ordCh=out.length===0&&od.ex.map(x=>x.id).join()!==d.ex.map(x=>x.id).join();
+  return `<div style="margin-top:10px"><b>${esc(d.n)}</b> <span class="sub" style="margin:0">${d.ex.length} ejercicios</span>${out.join('')||`<div class="sub" style="margin:2px 0 0">${ordCh?'Mismos ejercicios en otro orden':'Sin cambios en ejercicios ni series'}</div>`}</div>`}).join('');
+ const gone=cb.days.filter(x=>!nb.some(d=>d.id===x.id));
+ const from=ed.blocks.slice(0,edB).reduce((a,x)=>a+x.w,0)+(+peImp.cw||cb.w)+1;
+ el.innerHTML=`<div class="card" style="margin:12px 0;border-color:var(--ord)"><h2>Cambios del PDF de entreno</h2><p class="sub">${esc(peImp.file)}. Comparado con ${esc(cb.n)}. Los ejercicios que ya tenías mantienen su historial y progreso.</p>${sec}${gone.length?`<div style="margin-top:10px">${gone.map(x=>ln('-','Día quitado: '+esc(x.n))).join('')}</div>`:''}
+ <div class="row" style="margin-top:12px"><label class="f">Nombre del bloque nuevo<input id="pe-n" value="${esc(peImp.n)}"></label><label class="f">Semanas<input id="pe-w" type="number" inputmode="numeric" min="1" value="${esc(peImp.w)}" style="width:6em"></label><label class="f">Semanas de ${esc(cb.n)}<input id="pe-cw" type="number" inputmode="numeric" min="1" value="${esc(peImp.cw)}" style="width:6em"></label></div>
+ <p class="sub" id="pe-from">El bloque nuevo empezará la semana ${from} (${fmtD(wkStart(from))}). Para que empiece antes, baja las semanas de ${esc(cb.n)}.</p>
+ <div class="row"><button class="btn" id="pe-ok">Crear bloque</button><button class="btn s" id="pe-no">Cancelar</button></div></div>`}
+async function importTrainPdf(f){peImp={err:'Leyendo el PDF…'};renderPeImp();
+ try{const days=pdfTraining(await pdfItems(f));if(!days.length){peImp={err:'No he encontrado días con ejercicios en este PDF (títulos como PUSH A o PULL y columnas de series como "TS 8-10 RIR 0" o "3x10-12").'};renderPeImp();return}
+  const cb=ed.blocks[edB];const nb=buildBlock(days,cb);const wk=weekOf(today());const before=ed.blocks.slice(0,edB).reduce((a,x)=>a+x.w,0);
+  const cw=Math.max(1,Math.min(cb.w,wk-before));const left=ed.total-ed.blocks.reduce((a,x)=>a+x.w,0)+(cb.w-cw);
+  peImp={file:f.name,days:nb,n:'Bloque '+(ed.blocks.length+1),cw,w:Math.max(1,Math.min(12,left||4))};renderPeImp();$('#pimp').scrollIntoView({behavior:'smooth',block:'start'})}
+ catch(e){console.error(e);peImp={err:'No he podido leer el PDF: '+String(e&&e.message||e).slice(0,120)};renderPeImp()}}
+$('#v-plan').addEventListener('change',ev=>{if(ev.target.id==='pe-pdf'){const f=ev.target.files&&ev.target.files[0];ev.target.value='';if(f)importTrainPdf(f)}});
+$('#v-plan').addEventListener('input',ev=>{if(peImp&&!peImp.err&&['pe-n','pe-w','pe-cw'].includes(ev.target.id)){peImp[ev.target.id.slice(3)]=ev.target.value;const cb=ed.blocks[edB];const from=ed.blocks.slice(0,edB).reduce((a,x)=>a+x.w,0)+(+peImp.cw||cb.w)+1;const p=$('#pe-from');if(p)p.textContent=`El bloque nuevo empezará la semana ${from} (${fmtD(wkStart(from))}). Para que empiece antes, baja las semanas de ${cb.n}.`}});
+$('#v-plan').addEventListener('click',async ev=>{if(ev.target.id==='pe-no'){peImp=null;renderPeImp();return}
+ if(ev.target.id==='pe-ok'&&peImp&&peImp.days){const cb=ed.blocks[edB];cb.w=Math.max(1,parseInt(peImp.cw)||cb.w);const b={id:newId('b'),n:String(peImp.n||'').trim()||'Bloque '+(ed.blocks.length+1),w:Math.max(1,parseInt(peImp.w)||4),days:peImp.days};
+  ed.blocks.splice(edB+1,0,b);edB++;peImp=null;await savePlan();toast('Bloque creado con el PDF')}});
 /* editor visual de comidas: cada comida con sus alimentos en filas (cantidad, unidad, alimento) */
 let nvD=null,nvT='high';
 const UNITS=['gr','ud','ml','mg','mcg','UI','kg'];
