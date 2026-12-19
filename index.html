@@ -36,6 +36,7 @@ header p{margin:4px 0 14px;font-size:15px}
 .fhd b{display:block;font:700 clamp(22px,5vw,28px)/1.15 Outfit,sans-serif}.fhd span{display:block;color:var(--ink);font-size:14px;margin-top:4px}
 .fmeter{position:relative;height:10px;border-radius:6px;margin:12px 0 4px;background:linear-gradient(90deg,var(--up) 0 35%,light-dark(#c9a400,#facc15) 35% 60%,var(--down) 60%)}.fmeter i{position:absolute;top:-4px;width:4px;height:18px;margin-left:-2px;border-radius:2px;background:var(--ink)}
 .fsigs{display:grid;gap:8px;margin-top:12px}.fsig{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--field);text-align:left;color:var(--ink);font:inherit}.fsig .fdot{margin-top:5px}.fsig b{display:block;font:600 15px Outfit,sans-serif}.fsig small{display:block;font-size:13px;color:var(--mut);margin-top:2px}
+.chkp{border-color:#fbbf2466;background:#fbbf2414}.chkday{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:4px 0 12px;font-size:14px;color:var(--mut)}.chkday b{color:var(--ink)}.chkday select{width:auto}.chkrow{display:flex;gap:10px;align-items:center}.chkrow .fwho{flex:1;min-width:0}.chkrow select{width:auto;flex:none}
 .fwho{cursor:pointer;width:100%}.fwho[aria-current]{border-color:var(--ord)}.fx{border:0;background:none;color:inherit;cursor:pointer;padding:0 0 0 6px;font-size:13px}
 .kpi i{font-style:normal;font-size:13px;font-weight:600;color:#c4b5fd}
 @media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -166,6 +167,7 @@ td.n{white-space:nowrap}
   <div class="slab" id="slab"></div>
   <div class="kpis" id="kpis"></div>
   <button class="fpill" id="fatpill" hidden></button>
+  <button class="fpill chkp" id="chkpill" hidden></button>
   <nav role="tablist">
    <button role="tab" data-t="log" aria-selected="true">Registrar</button>
    <button role="tab" data-t="day" aria-selected="false">Dieta y salud</button>
@@ -226,9 +228,11 @@ td.n{white-space:nowrap}
   <div class="card"><h2>Cintura</h2><p class="sub">cm, de tu revisión semanal en Fotos y medidas.</p><svg class="ch" id="ch-cin"></svg></div>
  </section>
  <section id="v-fotos" hidden>
+  <div id="chk-team"></div>
   <div class="card">
    <h2>Revisión semanal</h2>
    <p class="sub">6 fotos, tu peso y tus medidas cada semana. Las fotos se guardan en privado: solo las veis tú y tu coach.</p>
+   <div id="chk-day"></div>
    <div class="row">
     <label class="f">Semana<select id="ph-wk"></select></label>
     <label class="f">Fecha<input type="date" id="ph-date"></label>
@@ -631,8 +635,8 @@ function renderFat(){const el=$('#fat');if(!el||!S.cfg)return;const F=fatigueOf(
 }
 let TEAM=null;
 async function loadTeam(force){if(!sb||!profile||profile.role!=='coach')return;if(TEAM&&!force&&Date.now()-TEAM.t<3e5)return;
- const ids=athletes.map(a=>a.id);const by={};for(const id of ids)by[id]={sessions:{},days:{},cfg:null};
- for(let f=0;;f+=1000){const{data,error}=await sb.from('docs').select('user_id,col,id,data').in('user_id',ids).in('col',['sessions','days','config']).order('user_id').order('col').order('id').range(f,f+999);if(error)return;
+ const ids=athletes.map(a=>a.id);const by={};for(const id of ids)by[id]={sessions:{},days:{},photos:{},cfg:null};
+ for(let f=0;;f+=1000){const{data,error}=await sb.from('docs').select('user_id,col,id,data').in('user_id',ids).in('col',['sessions','days','photos','config']).order('user_id').order('col').order('id').range(f,f+999);if(error)return;
   for(const r of data){const o=by[r.user_id];if(!o)continue;if(r.col==='config'){if(r.id==='main')o.cfg=r.data}else o[r.col][r.id]=r.data}if(data.length<1000)break}
  TEAM={t:Date.now(),by}}
 async function renderTeam(){const el=$('#fat-team');if(!el)return;if(!profile||profile.role!=='coach'||athletes.length<2){el.innerHTML='';return}
@@ -641,6 +645,41 @@ async function renderTeam(){const el=$('#fat-team');if(!el)return;if(!profile||p
  const rows=athletes.map(a=>{const X=a.id===uid?S:TEAM.by[a.id]||{};const F=fatigueOf({sessions:X.sessions,days:X.days,cfg:X.cfg||(a.id===uid?S.cfg:{})});const top=F.sig.filter(s=>s.sev!=null).sort((x,y)=>y.sev-x.sev)[0];return{a,F,top}}).sort((x,y)=>(y.F.dl?-1:y.F.score??-2)-(x.F.dl?-1:x.F.score??-2));
  el.innerHTML=`<div class="card"><h2>Fatiga de tus atletas</h2><p class="sub">Ordenados de más a menos cansados. Toca uno para ver el detalle.</p><div class="fsigs">${rows.map(({a,F,top})=>{const c=F.dl?LVC.b:F.lv?LVC[F.lv]:'var(--mut)';const lab=F.dl?'En descarga':F.lv?FLV[F.lv][0]+' · '+F.score:'Faltan datos';
   return `<button class="fsig fwho" data-fwho="${esc(a.id)}"${a.id===uid?' aria-current="true"':''}><span class="fdot" style="background:${c}"></span><div><b>${esc(a.id===me.id?(a.name||'Yo')+' (yo)':(a.name||a.email||'Atleta'))}</b><small><span style="color:${c};font-weight:700">${lab}</span>${top&&F.lv&&!F.dl?' · '+top.t:''}</small></div></button>`}).join('')}</div></div>`}
+
+/* ---------- revisión semanal: día (jueves o sábado), aviso y lista del coach ---------- */
+const CHKD={4:'jueves',6:'sábado'};
+const chkDay=c=>c&&CHKD[c.checkDay]?c.checkDay:6;
+function chkInfo(cfg,photos,t=today()){if(!cfg||!cfg.start)return null;
+ const wk=Math.floor((pd(t)-pd(cfg.start))/6048e5)+1;if(wk<1)return null;
+ const ws=addD(cfg.start,(wk-1)*7),day=chkDay(cfg);let cd=ws;for(let i=0;i<7;i++){const d=addD(ws,i);if(pd(d).getDay()===day){cd=d;break}}
+ const d=(photos||{})['w'+wk]||{};const nph=Object.values(d.ph||{}).filter(Boolean).length;const nm=Object.values(d.m||{}).filter(v=>v!=null&&v!=='').length;const kg=d.kg!=null&&d.kg!=='';
+ const done=nph>0||kg||nm>0;return{wk,cd,day,done,nph,nm,kg,due:!done&&t>=cd,late:!done&&t>cd}}
+const chkFmt=d=>CHKD[pd(d).getDay()]+' '+fmtD(d);
+function chkPill(){const cp=$('#chkpill');if(!cp)return;const ci=!me||uid===me.id?chkInfo(S.cfg,S.photos):null;cp.hidden=!(ci&&ci.due);
+ if(!cp.hidden)cp.innerHTML=`<span aria-hidden="true">📸</span>${ci.late?'Tienes pendiente la revisión semanal (era el '+CHKD[ci.day]+')':'Hoy toca tu revisión semanal: fotos, peso y medidas'}<u>Hacerla</u>`}
+function chkAlert(){if(me&&uid!==me.id)return;const ci=chkInfo(S.cfg,S.photos);if(!ci||!ci.due)return;const dlg=$('#dlg');if(dlg&&dlg.style.display==='flex')return;
+ const k=LS+'_chkal';if(localStorage.getItem(k)===today())return;localStorage.setItem(k,today());
+ ask(ci.late?`📸 Te falta la revisión de la semana ${ci.wk}\n\nEra el ${chkFmt(ci.cd)}. Haz tus 6 fotos, apunta el peso y las medidas para que tu coach pueda preparar el plan.`:`📸 Hoy toca tu revisión semanal\n\nHaz tus 6 fotos, apunta el peso de control y las medidas. Así tu coach te deja el plan listo.`,()=>show('fotos'),'Hacerla ahora','Luego','btn')}
+function renderChkDay(){const el=$('#chk-day');if(!el)return;if(!S.cfg){el.innerHTML='';return}
+ const day=chkDay(S.cfg),ci=chkInfo(S.cfg,S.photos),isC=profile&&profile.role==='coach',own=!me||uid===me.id;
+ const st=ci?ci.done?'✓ Hecha esta semana.':ci.late?'Pendiente desde el '+chkFmt(ci.cd)+'.':ci.due?'Toca hoy.':'Esta semana toca el '+chkFmt(ci.cd)+'.':'';
+ el.innerHTML=`<div class="chkday">${isC?`<label class="f" style="margin:0">Día de revisión<select id="chk-sel">${[4,6].map(d=>`<option value="${d}"${d===day?' selected':''}>${CHKD[d][0].toUpperCase()+CHKD[d].slice(1)}</option>`).join('')}</select></label>`:`<span>Tu día de revisión: <b>el ${CHKD[day]}</b>.</span>`}<span>${esc(st)}${own&&ci&&!ci.done?' Te lo recordaré al abrir la app.':''}</span></div>`}
+async function setChkDay(u,v){v=+v;if(!CHKD[v])return;
+ if(u===uid){const c=clone(S.cfg);c.checkDay=v;await saveCfg(c)}
+ else{const{data,error}=await sb.from('docs').select('data').eq('user_id',u).eq('col','config').eq('id','main').maybeSingle();if(error||!data||!data.data){toast('Este atleta todavía no tiene plan');renderChkTeam();return}
+  const c=data.data;c.checkDay=v;await op({op:'put',u,c:'config',i:'main',d:c});if(TEAM&&TEAM.by[u])TEAM.by[u].cfg=c}
+ toast('Día de revisión: '+CHKD[v]);renderHeader();renderChkDay();renderChkTeam()}
+async function renderChkTeam(){const el=$('#chk-team');if(!el)return;if(!profile||profile.role!=='coach'||athletes.length<2){el.innerHTML='';return}
+ if(!TEAM)el.innerHTML='<div class="card"><h2>Revisión semanal de tus atletas</h2><p class="sub">Cargando…</p></div>';
+ await loadTeam();if(!TEAM){el.innerHTML='';return}const t=today();
+ const rows=athletes.map(a=>{const X=a.id===uid?S:TEAM.by[a.id]||{};const cfg=X.cfg||null;const ci=chkInfo(cfg,X.photos,t);
+  const o=!ci?3:ci.late?0:ci.due?1:ci.done?4:2;return{a,ci,cfg,o}}).sort((x,y)=>x.o-y.o||(x.ci&&y.ci?x.ci.cd<y.ci.cd?-1:1:0));
+ const pend=rows.filter(r=>r.ci&&r.ci.due).length;
+ el.innerHTML=`<div class="card"><h2>Revisión semanal de tus atletas</h2><p class="sub">${pend?`${pend} ${pend>1?'atletas tienen':'atleta tiene'} la revisión pendiente.`:'Nadie tiene la revisión pendiente ahora mismo.'} Toca un nombre para ver sus fotos. Cambia su día con el selector.</p><div class="fsigs">${rows.map(({a,ci,cfg})=>{
+  const c=!ci?'var(--mut)':ci.done?'var(--up)':ci.late?LVC.r:ci.due?LVC.y:'var(--mut)';
+  const lab=!ci?'Sin plan todavía':ci.done?'✓ Hecha'+(ci.nph?' · '+ci.nph+'/6 fotos':'')+(ci.kg?' · peso':'')+(ci.nm?' · '+ci.nm+' medidas':''):ci.late?'Pendiente desde el '+chkFmt(ci.cd):ci.due?'Le toca hoy':'Le toca el '+chkFmt(ci.cd);
+  const day=chkDay(cfg);
+  return `<div class="chkrow"><button class="fsig fwho" data-chkwho="${esc(a.id)}"${a.id===uid?' aria-current="true"':''}><span class="fdot" style="background:${c}"></span><div><b>${esc(a.id===me.id?(a.name||'Yo')+' (yo)':(a.name||a.email||'Atleta'))}</b><small><span style="color:${c};font-weight:700">${esc(lab)}</span></small></div></button>${cfg?`<select data-chkday="${esc(a.id)}" aria-label="Día de revisión">${[4,6].map(d=>`<option value="${d}"${d===day?' selected':''}>${CHKD[d][0].toUpperCase()+CHKD[d].slice(1,3)}</option>`).join('')}</select>`:''}</div>`}).join('')}</div></div>`}
 /* datos del Apple Watch con un Atajo de iPhone: ?reloj=1&sueno=7.2&hrv=55&fcr=52&pasos=9000&pasosayer=12000&pasosmovil=11000 (se guarda el mayor) */
 /* aviso al abrir la app cuando aparecen señales de fatiga */
 function fatAlert(){if(!me||uid!==me.id||!S.cfg)return;const F=fatigueOf(S);if(F.dl||!F.lv)return;
@@ -666,6 +705,7 @@ $('#v-prog').addEventListener('click',ev=>{
  const x=ev.target.closest('[data-dldel]');if(x){const d=x.dataset.dldel;ask(`¿Quitar la descarga del ${fmtD(d)}?`,async()=>{const c=clone(S.cfg);c.deloads=(c.deloads||[]).filter(y=>y!==d);await saveCfg(c);if(ed)ed.deloads=c.deloads;TEAM=null;refresh()},'Quitar');return}
  const w=ev.target.closest('[data-fwho]');if(w&&w.dataset.fwho!==uid){if(tab==='plan'&&dirty)return;switchTo(w.dataset.fwho);scrollTo({top:0,behavior:'smooth'})}
 });
+$('#chkpill').addEventListener('click',()=>{show('fotos');scrollTo({top:0,behavior:'smooth'})});
 $('#fatpill').addEventListener('click',()=>{show('prog');setTimeout(()=>$('#fat').scrollIntoView({behavior:'smooth',block:'start'}),50)});
 
 /* ---------- semanas ---------- */
@@ -1285,6 +1325,7 @@ function renderHeader(){
  $('#kpis').innerHTML=[[`${thisWk}/${pw}`,'Sesiones esta semana'],[l.length?Math.min(100,Math.round(c4/(pw*weeksDone)*100))+'%':'—','Adherencia últimas semanas'],[tot?`${up}/${tot}`:'—','Ejercicios que mejoraron la última vez'],[lb?f1(lb.kg)+' kg':'—','Peso corporal',lb&&old&&old!==lb?`${lb.kg-old.kg>0?'+':''}${f1(lb.kg-old.kg)} kg`:'']]
   .map(k=>`<div class="kpi"><b>${k[0]}</b><span>${k[1]}</span>${k[2]?` <i>${k[2]}</i>`:''}</div>`).join('');
  {const F=fatigueOf(S),fp=$('#fatpill');fp.hidden=!(F.lv||F.dl);if(!fp.hidden)fp.innerHTML=`<span class="fdot" style="background:${F.dl?LVC.b:LVC[F.lv]}"></span>${F.dl?'Semana de descarga hasta el '+fmtD(addD(F.dl,DLD-1)):'Fatiga: '+FLV[F.lv][0].toLowerCase()+' · '+F.score+'/100'}<u>Ver por qué</u>`}
+ chkPill();
  $('#headline').textContent=tot?`${up} de ${tot} ejercicios subieron su 1RM estimado en su última sesión.`:'Sobrecarga progresiva: cada sesión, más kilos, más reps o mejor técnica.';
 }
 
@@ -1314,7 +1355,7 @@ function oldMed(w,k){const map={cin:'cin',pec:'pec'};if(!map[k])return null;cons
 const medV=(w,k)=>{const d=phDoc(w);const v=d&&d.m?num(d.m[k]):null;return v!=null?v:oldMed(w,k)};
 const medWeeks=()=>{const s=new Set(phList().filter(d=>d.m&&Object.values(d.m).some(v=>num(v)!=null)).map(d=>d.wk));for(const id in S.days){const d=S.days[id];if(d&&d.med&&(num(d.med.cin)!=null||num(d.med.pec)!=null)&&d.date>=S.cfg.start)s.add(weekOf(d.date))}return[...s].sort((a,b)=>a-b)};
 function phBase(w){return clone(phDoc(w)||{wk:w,date:w===curWk()?today():wkStart(w),ph:{},m:{}})}
-async function savePh(w,d,u=uid){if(u===uid){S.photos['w'+w]=d;lsSave()}return op({op:'put',u,c:'photos',i:'w'+w,d})}
+async function savePh(w,d,u=uid){if(u===uid){S.photos['w'+w]=d;lsSave();chkPill()}return op({op:'put',u,c:'photos',i:'w'+w,d})}
 async function phUrls(paths){const now=Date.now();const need=[...new Set(paths.filter(p=>p&&!(URLC[p]&&URLC[p].t>now)))];if(!need.length||!sb)return;
  try{const{data,error}=await sb.storage.from(BKT).createSignedUrls(need,3600);if(error)throw error;for(const r of data||[])if(r.signedUrl)URLC[r.path]={u:r.signedUrl,t:now+3e6}}catch(e){console.warn(e)}}
 async function phFill(root){const imgs=[...root.querySelectorAll('img[data-p]')];await phUrls(imgs.map(i=>i.dataset.p));for(const i of imgs){const c=URLC[i.dataset.p];if(c&&i.getAttribute('src')!==c.u)i.src=c.u}}
@@ -1345,7 +1386,7 @@ function renderFotos(){
  const n=POSES.filter(([k])=>ph[k]).length;
  $('#ph-info').textContent=`${n} de 6 fotos esta semana.`+(bw.length&&d.kg==null?` Media de tus pesajes de la semana: ${f1(bw.reduce((a,b)=>a+b,0)/bw.length)} kg.`:'')+' Misma luz, misma hora y misma distancia cada semana para poder compararlas.';
  $('#ph-grid').innerHTML=POSES.map(([k,l])=>`<button class="phs${ph[k]?' has':''}" data-slot="${k}" aria-label="${esc(l)}">${ph[k]?phImg(ph[k],l):'<span class="pplus">+</span>'}<span class="pl">${esc(l)}</span></button>`).join('');
- phFill($('#ph-grid'));renderMeds();renderCmp();renderTl();renderPhKg()}
+ phFill($('#ph-grid'));renderMeds();renderCmp();renderTl();renderPhKg();renderChkDay();renderChkTeam()}
 function renderMeds(){
  const M=meds();const d=phDoc(phWk)||{};const prevW=medWeeks().filter(w=>w<phWk).pop();
  if(medEd){$('#md-form').innerHTML=`<p class="sub">Cambia el nombre, quita o añade medidas. Lo ya apuntado no se borra.</p>${M.map(([k,l],i)=>`<div class="row" style="margin:6px 0"><input data-mdn="${i}" value="${esc(l)}" style="flex:1 1 12em"><button class="ib" data-mdx="${i}" aria-label="Quitar ${esc(l)}">✕</button></div>`).join('')}
@@ -1380,6 +1421,7 @@ function renderPhKg(){
  lineChart($('#ch-phkg'),L.map(d=>({x:pd(d.date||wkStart(d.wk)).getTime(),y:num(d.kg),l:wkLbl(d.wk)+': '+f1(num(d.kg))+' kg'})),{unit:' kg'});
  $('#tb-phkg').innerHTML=L.length?`<thead><tr><th>Semana</th><th>Fecha</th><th>Peso</th><th>Vs semana anterior</th><th>Desde el inicio</th></tr></thead><tbody>${L.map((d,i)=>{const p=i?num(L[i-1].kg):null,k=num(d.kg),c=p!=null?k-p:null,t=k-num(L[0].kg);
   return`<tr><td><b>${d.wk}</b></td><td>${fmtD(d.date||wkStart(d.wk))}</td><td>${f1(k)} kg</td><td>${c==null?'':(c>0?'+':'')+f1(c)+' kg'}</td><td>${i?(t>0?'+':'')+f1(t)+' kg':''}</td></tr>`}).reverse().join('')}</tbody>`:'<tr><td class="empty">Apunta tu peso de control arriba cada semana.</td></tr>'}
+$('#v-fotos').addEventListener('click',ev=>{const w=ev.target.closest('[data-chkwho]');if(w&&w.dataset.chkwho!==uid){switchTo(w.dataset.chkwho).then(()=>show('fotos'));scrollTo({top:0,behavior:'smooth'})}});
 $('#v-fotos').addEventListener('click',ev=>{const t=ev.target;
  const s=t.closest('[data-slot]');if(s){phSlot=s.dataset.slot;const p=(phDoc(phWk)?.ph||{})[phSlot];if(p)lbOpen(p,POSES.find(x=>x[0]===phSlot)[1]+' · '+wkLbl(phWk),phWk,phSlot);else{$('#ph-file').value='';$('#ph-file').click()}return}
  const v=t.closest('[data-lb]');if(v){lbOpen(v.dataset.lb,v.dataset.cap);return}
@@ -1391,6 +1433,8 @@ $('#v-fotos').addEventListener('click',ev=>{const t=ev.target;
  if(t.id==='md-def'){ask('¿Volver a la lista de medidas de serie? Lo apuntado se conserva.',()=>{const c=clone(S.cfg);delete c.meds;saveCfg(c).then(renderMeds)},'Volver');return}
  if(t.id==='md-ok'){medEd=false;renderMeds();toast('Medidas guardadas');return}});
 $('#v-fotos').addEventListener('change',async ev=>{const t=ev.target;
+ if(t.id==='chk-sel'){await setChkDay(uid,t.value);return}
+ if(t.dataset.chkday){await setChkDay(t.dataset.chkday,t.value);return}
  if(t.id==='ph-wk'){phWk=+t.value;renderFotos();return}
  if(t.id==='ph-a'){phA=+t.value;renderCmp();return}if(t.id==='ph-b'){phB=+t.value;renderCmp();return}
  if(t.id==='ph-file'){const f=t.files&&t.files[0];if(f)phUpload(f);return}
@@ -1440,7 +1484,7 @@ async function start2(user){
  await loadAthletes();
  const last=localStorage.getItem(LS+'_who');await switchTo(profile.role==='coach'&&last&&athletes.some(a=>a.id===last)&&!location.search.includes('reloj')?last:user.id);
  await watchImport();
- setTimeout(fatAlert,1200);
+ setTimeout(fatAlert,1200);setTimeout(chkAlert,1500);
 }
 /* pantalla de acceso */
 let authMode='in';
