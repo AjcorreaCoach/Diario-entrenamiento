@@ -1637,7 +1637,8 @@ async function chMark(k){
 async function chSend(){const t=$('#ch-in'),body=t.value.trim();if(!body||!CH.peer)return;t.value='';t.style.height='';
  const{data,error}=await sb.from('messages').insert({athlete_id:CH.peer===GRP?null:CH.peer,sender_id:me.id,body}).select().single();
  if(error){t.value=body;toast('No se pudo enviar: '+error.message);return}
- if(!CH.msgs.some(x=>x.id===data.id))CH.msgs.push(data);chRender(true);try{sb.functions.invoke('chat-push',{body:{id:data.id}}).catch(()=>{})}catch(e){}}
+ if(!CH.msgs.some(x=>x.id===data.id))CH.msgs.push(data);chRender(true);chPushSend(data.id)}
+async function chPushSend(id){try{for(const n of ['chat-push','Chat-push']){const{error}=await sb.functions.invoke(n,{body:{id}});if(!error||!(error.context&&error.context.status===404))break}}catch(e){}}
 $('#chat-fab').addEventListener('click',chOpen);$('#ch-x').addEventListener('click',chClose);
 $('#ch-b').addEventListener('click',ev=>{const r=ev.target.closest('[data-chk]');if(r){chGo(r.dataset.chk);return}
  const m=ev.target.closest('[data-chm]');if(m&&chCoach()&&CH.peer===GRP){const id=+m.dataset.chm;ask('¿Borrar este mensaje para todos?',async()=>{const{error}=await sb.from('messages').delete().eq('id',id);if(error){toast('No se pudo borrar: '+error.message);return}CH.msgs=CH.msgs.filter(x=>x.id!==id);chRender()},'Borrar')}});
