@@ -1654,7 +1654,7 @@ function chPushState(){if(!('serviceWorker' in navigator)||!('PushManager' in wi
 function chPushBox(){const st=chPushState();
  if(st==='off')return`<div class="ch-p"><span>🔔 Que te avise el móvil cuando te escriban</span><button class="btn" id="ch-push">Activar avisos</button></div>`;
  if(st==='ios-home')return`<div class="ch-p"><span>🔔 Para que te lleguen avisos en el iPhone: en Safari pulsa <b>Compartir</b> → <b>Añadir a pantalla de inicio</b>, y abre la app desde ese icono. Luego vuelve aquí y pulsa «Activar avisos».</span></div>`;
- if(st==='denied')return`<div class="ch-p"><span>🔕 Los avisos están bloqueados. Actívalos en Ajustes del móvil → Notificaciones → el nombre de esta app.</span></div>`;
+ if(st==='denied')return`<div class="ch-p"><span>🔕 Los avisos están bloqueados. Actívalos en Ajustes del móvil → Notificaciones → AJ Diario.</span></div>`;
  return''}
 function b64u(s){const b=atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4));return Uint8Array.from(b,c=>c.charCodeAt(0))}
 async function chPushOn(silent){try{
