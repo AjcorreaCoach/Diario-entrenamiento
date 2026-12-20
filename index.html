@@ -1135,7 +1135,7 @@ function renderNutriEd(){
 let pdfjsP=null;
 async function pdfItems(file){if(!pdfjsP)pdfjsP=import('./vendor/pdf.min.mjs').then(m=>{m.GlobalWorkerOptions.workerSrc='./vendor/pdf.worker.min.mjs';return m});const pdfjs=await pdfjsP;
  const doc=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;const out=[];
- for(let i=1;i<=doc.numPages;i++){const pg=await doc.getPage(i);const vp=pg.getViewport({scale:1});const tc=await pg.getTextContent();for(const it of tc.items){const t=String(it.str||'').replace(/[\u200b\u00ad\ufeff]/g,'').trim();if(t)out.push({p:i,x:it.transform[4],y:vp.height-it.transform[5],s:t})}}
+ for(let i=1;i<=doc.numPages;i++){const pg=await doc.getPage(i);const vp=pg.getViewport({scale:1});const tc=await pg.getTextContent();for(const it of tc.items){const t=String(it.str||'').replace(/[\u200b\u00ad\ufeff]/g,'').trim();if(t)out.push({p:i,x:it.transform[4],y:vp.height-it.transform[5],w:it.width,s:t})}}
  return out}
 const isBul=t=>/^[-•·–—▪●◦*]$/.test(t);
 function bulletLists(its,hx){/* its de una zona: devuelve [{y,txt}] juntando líneas que siguen a una viñeta */
@@ -1185,11 +1185,12 @@ function renderImp(){const el=$('#nv-imp');if(!el)return;if(!nvImp){el.innerHTML
  <div class="row" style="margin-top:12px"><label class="f">Nombre<input id="imp-n" value="${esc(nvImp.n)}"></label><label class="f">Empieza el<input type="date" id="imp-from" value="${esc(nvImp.from)}"></label><button class="btn" id="imp-ok">Crear ajuste</button><button class="btn s" id="imp-no">Cancelar</button></div></div>`;
 }
 async function importPdf(file){nvImp={err:'Leyendo el PDF…'};renderImp();
- try{const items=await pdfItems(file);const r=pdfDiet(items);
-  if(!r||!Object.values(r.meals).some(a=>a.length)){nvImp={err:'No he encontrado la tabla de comidas (columnas LOW DAY, HIGH DAY y REST DAY) en este PDF. Puedes pegar la dieta con "Editar como texto".'};renderImp();return}
+ try{const items=await pdfItems(file);let r=pdfDiet(items);if(!r||!Object.values(r.meals).some(a=>a.length))r=pdfDietTxt(items);
+  if(!r||!Object.values(r.meals).some(a=>a.length)){nvImp={err:'No he encontrado las comidas en este PDF (tabla LOW DAY, HIGH DAY y REST DAY, o texto con "Día alto / Día medio / Día bajo" y "1 comida:"). Puedes pegar la dieta con "Editar como texto".'};renderImp();return}
   const L=nvList();const cur=L[L.length-1].v;
   const res={meals:{},sup:r.sup.length?keepNames(cur.sup||[],r.sup):clone(cur.sup||[]),steps:Object.assign({},cur.steps||{},r.steps),map:clone(cur.map||{})};
   for(const t of Object.keys(TYPES))res.meals[t]=r.meals[t].length?keepNames(cur.meals[t]||[],r.meals[t]):clone(cur.meals[t]||[]);
+  if(r.leg)for(const b of (S.cfg&&S.cfg.blocks)||[])for(const d of b.days||[])res.map[d.id]=/pierna|cu[aá]driceps|femoral|gl[uú]teo|legs?\b/i.test(d.n)?'high':'low';
   const last=cur.from&&cur.from>=today()?ds(new Date(pd(cur.from).getTime()+864e5)):today();
   nvImp={cur,res,file:file.name,n:'Ajuste '+fmtD(last),from:last};renderImp();$('#nv-imp').scrollIntoView({behavior:'smooth',block:'start'})}
  catch(e){console.error(e);nvImp={err:'No he podido leer el PDF: '+String(e&&e.message||e).slice(0,120)};renderImp()}}
@@ -1216,6 +1217,45 @@ function pdfTraining(items){
    return Object.assign({n,nt},parsePres(pl))}).filter(e=>e.n);
   if(ex.length)days.push({n:capW(h.s).replace(/\b([a-z])$/,c=>c.toUpperCase()),ex})});
  return days}
+/* formato de texto (PDF de Word del coach): "Lunes. DIA 1:", grupo muscular, "Ejercicio A3", "4s de 15 a 12", leyenda "Sistema A:" */
+function pdfLinesOf(items){const L=[];const its=items.slice().sort((a,b)=>a.p-b.p||a.y-b.y||a.x-b.x);
+ for(const o of its){const l=L[L.length-1];if(l&&l.p===o.p&&Math.abs(l.y-o.y)<3){l.s+=(o.x>l.xe+0.8&&!/\s$/.test(l.s)?' ':'')+o.s;l.xe=o.x+(o.w||o.s.length*5)}else L.push({p:o.p,y:o.y,s:o.s,xe:o.x+(o.w||o.s.length*5)})}
+ return L.map(l=>l.s.replace(/\s+/g,' ').trim()).filter(Boolean)}
+const DAYW='lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo';
+const DAY_RX=new RegExp('^(?:('+DAYW+')\\b[.,:]?\\s*)?d[ií]a\\s*(\\d+)\\s*[:.]?$|^('+DAYW+')\\s*[:.]$','i');
+const rr=(a,b)=>{a=+a;b=+(b||a);return T(Math.min(a,b),Math.max(a,b),0)};
+function txtSystems(lines){/* "Sistema A3:" + "Primera serie: de 6 a 8 rep" … */const S={};let cur=null;
+ for(const l of lines){let m=l.match(/^sistema\s+([a-z]\d*)\s*:?$/i);if(m){cur=S[m[1].toUpperCase()]=[];continue}
+  if(!cur)continue;m=l.match(/^\S+\s+serie\s*:.*?de\s*(\d+)\s*a\s*(\d+)/i);if(m)cur.push(rr(m[1],m[2]));else if(!/^\S+\s+serie/i.test(l)&&!/^(la|si|con)\b/i.test(l))cur=null}
+ return S}
+function txtPres(n,S,star){let m,e={};
+ if(m=n.match(/^(.*?)\s+(\d+)\s*s(?:eries?)?\.?\s+(?:de\s+)?(\d+)\s*(?:a|-)\s*(\d+)\s*(?:rep\w*)?\.?\s*(.*)$/i)){e={n:m[1],s:+m[2],r:rr(m[3],m[4]),nt:m[5]}}
+ else if(m=n.match(/^(.*?)\s+(\d+)\s*s(?:eries?)?\.?\s+al fallo\.?\s*(.*)$/i))e={n:m[1],s:+m[2],r:T(0,0,0),nt:('al fallo '+m[3]).trim()};
+ else if(m=n.match(/^(.*?)\s+(\d+)\s*[x×]\s*(\d+)(?:\s*(?:a|-)\s*(\d+))?\s*(?:rep\w*)?\.?\s*(.*)$/i))e={n:m[1],s:+m[2],r:rr(m[3],m[4]),nt:m[5]};
+ else if((m=n.match(/^(.*?)\s+([A-Z]\d?)(\*?)$/))&&(S[m[2]]||/^[AB]\d?$/.test(m[2]))){const k=m[2],sr=S[k]||[];e={n:m[1],sys:k};star=star||m[3];
+  if(sr.length){e.ts=sr[0];e.boN=sr.length-1;e.bo=sr.length>1?T(Math.min(...sr.slice(1).map(x=>x[0])),Math.max(...sr.slice(1).map(x=>x[1])),0):clone(sr[0])}
+  e.nt='Sistema '+k+(sr.length?': '+sr.map(x=>rng(x)).join(' / ')+' al fallo bajando peso':'')}
+ else e={n};
+ if(star&&e.n)e.nt=((e.nt||'')+' + serie descanso 20 s a 8-10 rep').trim();
+ e.n=(e.n||'').replace(/\s*\*$/,'').replace(/[.\s]+$/,'').trim();return e}
+function pdfTrainingTxt(items){const lines=pdfLinesOf(items);const S=txtSystems(lines);const days=[];let d=null;
+ for(const l of lines){let m=l.match(DAY_RX);
+  if(m){const num=m[2],wd=m[1]||m[3]||'';d={n:num?'Día '+num:capW(wd),wd:wd?capW(wd):'',g:'',ex:[]};days.push(d);continue}
+  if(!d)continue;if(/^sistema\s/i.test(l)||/^\*/.test(l)){d=null;continue}
+  if(/:$/.test(l)&&!d.ex.length&&!d.g){d.g=l.replace(/:$/,'').trim();continue}
+  if(/:$/.test(l))continue;const e=txtPres(l,S);if(e.n)d.ex.push(e)}
+ return days.filter(x=>x.ex.length).map(x=>({n:x.n+(x.g?' · '+x.g:''),ex:x.ex.map(e=>{const o={n:e.n,nt:e.nt||''};if(e.ts){o.ts=e.ts;o.bo=e.bo;o.boN=e.boN}else if(e.s){o.s=e.s;o.r=e.r}return o})}))}
+/* dieta en texto: "Día alto (…)", "1 comida:", viñetas, "SUPLEMENTACIÓN." */
+function pdfDietTxt(items){const lines=pdfLinesOf(items);const meals={low:[],high:[],rest:[]},sup=[];let t=null,cur=null,sec=null,leg=false;
+ const clean=x=>x.replace(/^[-•·–—▪●◦*]\s*/,'').replace(/^(\d+(?:[.,]\d+)?)\s*(gr|g|ml|kg|mg)\.?\s+de\s+/i,'$1 $2 ').replace(/\.$/,'').trim();
+ for(const l of lines){let m=l.match(/^d[ií]a\s+(alto|medio|bajo|high|low|rest|de descanso|descanso)\b(.*)$/i);
+  if(m){const k=m[1].toLowerCase();t=/alto|high/.test(k)?'high':/medio|low/.test(k)?'low':'rest';if(t==='high'&&/pierna/i.test(m[2]))leg=true;sec='m';cur=null;continue}
+  if(/^suplementaci/i.test(l)){sec='s';cur=['Suplementación',[]];sup.push(cur);continue}
+  if(/^(observaciones|cardio|notas)\b/i.test(l)){sec=null;continue}
+  if(sec==='m'&&t&&(m=l.match(/^(\d+)\s*[ºª°]?\s*comida\b\s*:?(.*)$/i)||l.match(/^(desayuno|almuerzo|merienda|cena|pre ?entreno|post ?entreno|intra)\b\s*:?(.*)$/i))&&/:/.test(l)){cur=[capW(/^\d/.test(m[1])?'Comida '+m[1]:m[1]),[]];meals[t].push(cur);continue}
+  const bul=/^[-•·–—▪●◦*]/.test(l);if(!cur||!sec)continue;
+  if(bul)cur[1].push(clean(l));else if(cur[1].length)cur[1][cur[1].length-1]+=' '+l.replace(/\.$/,'')}
+ return {meals,sup:sup.filter(s=>s[1].length),steps:{},leg}}
 let peImp=null;
 const lev=(a,b)=>{if(Math.abs(a.length-b.length)>2)return 9;let p=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[b.length]};
 function peMatch(n,pool){const k=looseK(n);let best=null,fz=null;for(const e of pool){const q=looseK(e.n);if(q===k)return e;if(!best&&Math.min(q.length,k.length)>=8&&(k.startsWith(q)||q.startsWith(k)))best=e;if(!fz&&k.length>=6&&lev(k,q)<=2)fz=e}return best||fz}
@@ -1237,7 +1277,7 @@ function renderPeImp(){const el=$('#pimp');if(!el)return;if(!peImp){el.innerHTML
  <p class="sub" id="pe-from">El bloque nuevo empezará la semana ${from} (${fmtD(wkStart(from))}). Para que empiece antes, baja las semanas de ${esc(cb.n)}.</p>
  <div class="row"><button class="btn" id="pe-ok">Crear bloque</button><button class="btn s" id="pe-no">Cancelar</button></div></div>`}
 async function importTrainPdf(f){peImp={err:'Leyendo el PDF…'};renderPeImp();
- try{const days=pdfTraining(await pdfItems(f));if(!days.length){peImp={err:'No he encontrado días con ejercicios en este PDF (títulos como PUSH A o PULL y columnas de series como "TS 8-10 RIR 0" o "3x10-12").'};renderPeImp();return}
+ try{const its=await pdfItems(f);let days=pdfTraining(its);if(!days.length)days=pdfTrainingTxt(its);if(!days.length){peImp={err:'No he encontrado días con ejercicios en este PDF. Lee dos formatos: tabla con títulos como PUSH A y series "TS 8-10 RIR 0" o "3x10-12", o texto con "Lunes. DIA 1:" y ejercicios con su sistema (A, B, A3, B3) o "4s de 15 a 12". Si el PDF es una foto o un escaneo no tiene texto que leer.'};renderPeImp();return}
   const cb=ed.blocks[edB];const nb=buildBlock(days,cb);const wk=weekOf(today());const before=ed.blocks.slice(0,edB).reduce((a,x)=>a+x.w,0);
   const cw=Math.max(1,Math.min(cb.w,wk-before));const left=ed.total-ed.blocks.reduce((a,x)=>a+x.w,0)+(cb.w-cw);
   peImp={file:f.name,days:nb,n:'Bloque '+(ed.blocks.length+1),cw,w:Math.max(1,Math.min(12,left||4))};renderPeImp();$('#pimp').scrollIntoView({behavior:'smooth',block:'start'})}
