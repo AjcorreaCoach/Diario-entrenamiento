@@ -9,3 +9,15 @@ self.addEventListener('fetch',e=>{
   // Red primero (para recibir mejoras), caché si no hay conexión.
   e.respondWith(fetch(e.request,{cache:'no-cache'}).then(r=>{const cp=r.clone();caches.open(V).then(c=>c.put(e.request,cp));return r}).catch(()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||caches.match('index.html'))));
 });
+// Avisos del chat
+self.addEventListener('push',e=>{
+  let d={};try{d=e.data?e.data.json():{}}catch(x){d={body:e.data&&e.data.text()}}
+  e.waitUntil(self.registration.showNotification(d.title||'Nuevo mensaje',{body:d.body||'',icon:'icon-192.png',badge:'icon-192.png',tag:'chat-'+(d.chat||''),renotify:true,data:{chat:d.chat||''}}));
+});
+self.addEventListener('notificationclick',e=>{
+  e.notification.close();const chat=(e.notification.data&&e.notification.data.chat)||'';
+  e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{
+    for(const c of cs){c.postMessage({chat});return c.focus()}
+    return self.clients.openWindow('./?chat='+encodeURIComponent(chat));
+  }));
+});

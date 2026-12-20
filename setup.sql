@@ -187,3 +187,16 @@ grant update (read_at) on public.messages to authenticated;
 do $$ begin
   alter publication supabase_realtime add table public.messages;
 exception when duplicate_object then null; end $$;
+
+-- Avisos en el móvil: cada dispositivo que activa los avisos guarda aquí su "dirección".
+create table if not exists public.push_subs (
+  endpoint text primary key,
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  sub jsonb not null,
+  created_at timestamptz not null default now()
+);
+alter table public.push_subs enable row level security;
+drop policy if exists "avisos: propios" on public.push_subs;
+create policy "avisos: propios" on public.push_subs for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update, delete on public.push_subs to authenticated;

@@ -174,6 +174,7 @@ td.n{white-space:nowrap}
 .ch-r .av{flex:none;width:44px;height:44px;border-radius:50%;background:#a78bfa33;color:var(--ord);display:grid;place-items:center;font:700 17px Outfit,sans-serif}
 .ch-r div{flex:1;min-width:0}.ch-r b{display:block;font-weight:700}.ch-r span{display:block;color:var(--mut);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ch-r em{font-style:normal;font-size:12px;color:var(--mut);text-align:right}.ch-r em u{display:block;text-decoration:none;margin:4px 0 0 auto;width:fit-content;min-width:20px;height:20px;border-radius:10px;background:#ef4444;color:#fff;font:700 12px/20px Outfit,sans-serif;text-align:center;padding:0 6px}
+.ch-p{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 12px;padding:12px;border-radius:12px;background:#a78bfa1f;border:1px solid #a78bfa55;font-size:14px}.ch-p span{flex:1 1 200px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -1550,7 +1551,7 @@ async function start2(user){
  const last=localStorage.getItem(LS+'_who');await switchTo(profile.role==='coach'&&last&&athletes.some(a=>a.id===last)&&!location.search.includes('reloj')?last:user.id);
  await watchImport();
  setTimeout(fatAlert,1200);setTimeout(chkAlert,1500);
- chSeenLoad();chLoad().then(chSub);
+ chSeenLoad();chLoad().then(()=>{chSub();const q=new URLSearchParams(location.search);if(q.has('chat')){window.history.replaceState(null,'',location.pathname);if(CH.ok)chOpenTo(q.get('chat'))}if(chPushState()==='on')chPushOn(true)});
 }
 /* pantalla de acceso */
 let authMode='in';
@@ -1573,7 +1574,7 @@ $('#auth').addEventListener('submit',async ev=>{ev.preventDefault();const v=id=>
   else if(authMode==='new'){r=await sb.auth.updateUser({password:$('#a-pass').value});if(r.error)throw r.error;authMode='in';window.history.replaceState(null,'',location.pathname);toast('Contraseña guardada');const{data}=await sb.auth.getSession();if(data.session)start(data.session.user);return}
  }catch(e){const m=String(e.message||e);renderAuth(/Invalid login/i.test(m)?'Email o contraseña incorrectos.':/confirm/i.test(m)?'Confirma tu email antes de entrar (revisa la bandeja de entrada y el spam).':/registered/i.test(m)?'Ese email ya tiene cuenta. Entra o recupera la contraseña.':'No se pudo: '+m)}
  finally{btn.disabled=false}});
-async function logout(){await sb.auth.signOut();location.reload()}
+async function logout(){if(me)await chPushOff();await sb.auth.signOut();location.reload()}
 function pwOpen(){$('#pw-f').reset();$('#pw-msg').textContent='Mínimo 8 caracteres.';$('#pw-dlg').style.display='flex';setTimeout(()=>$('#pw-1').focus(),50)}
 $('#pw-n').addEventListener('click',()=>{$('#pw-dlg').style.display='none'});
 $('#pw-f').addEventListener('submit',async ev=>{ev.preventDefault();const a=$('#pw-1').value,b=$('#pw-2').value,m=$('#pw-msg'),btn=$('#pw-y');
@@ -1620,6 +1621,7 @@ function chRender(jump){
   b.innerHTML=rows.map(({k,m})=>{const nm=k===GRP?'Grupo del equipo':(chCoach()?chName(k):'Tu coach'),n=chUnread(k),ini=k===GRP?'👥':esc((nm.trim()[0]||'?').toUpperCase());
    const sn=m?((m.sender_id===me.id?'Tú: ':k===GRP?(m.sender_name||'')+': ':'')+m.body):(k===GRP?'Habla con todo el equipo':'Escribe un mensaje privado');
    return`<button class="ch-r" data-chk="${esc(k)}"><span class="av">${ini}</span><div><b>${esc(nm)}</b><span>${esc(sn)}</span></div><em>${m?esc(chDay(m.created_at)==='Hoy'?chTime(m.created_at):chDay(m.created_at)):''}${n?`<u>${n}</u>`:''}</em></button>`}).join('')||'<p class="ch-e">Aún no tienes atletas.</p>';
+  b.insertAdjacentHTML('afterbegin',chPushBox());
   b.scrollTop=0;return}
  const k=CH.peer,grp=k===GRP;
  $('#ch-t').textContent=grp?'Grupo del equipo':chCoach()?chName(k):'Tu coach';$('#ch-s').textContent=grp?'Lo ve todo el equipo':'Privado: solo vosotros dos';$('#ch-x').setAttribute('aria-label','Volver');$('#ch-f').hidden=false;
@@ -1635,7 +1637,7 @@ async function chMark(k){
 async function chSend(){const t=$('#ch-in'),body=t.value.trim();if(!body||!CH.peer)return;t.value='';t.style.height='';
  const{data,error}=await sb.from('messages').insert({athlete_id:CH.peer===GRP?null:CH.peer,sender_id:me.id,body}).select().single();
  if(error){t.value=body;toast('No se pudo enviar: '+error.message);return}
- if(!CH.msgs.some(x=>x.id===data.id))CH.msgs.push(data);chRender(true)}
+ if(!CH.msgs.some(x=>x.id===data.id))CH.msgs.push(data);chRender(true);try{sb.functions.invoke('chat-push',{body:{id:data.id}}).catch(()=>{})}catch(e){}}
 $('#chat-fab').addEventListener('click',chOpen);$('#ch-x').addEventListener('click',chClose);
 $('#ch-b').addEventListener('click',ev=>{const r=ev.target.closest('[data-chk]');if(r){chGo(r.dataset.chk);return}
  const m=ev.target.closest('[data-chm]');if(m&&chCoach()&&CH.peer===GRP){const id=+m.dataset.chm;ask('¿Borrar este mensaje para todos?',async()=>{const{error}=await sb.from('messages').delete().eq('id',id);if(error){toast('No se pudo borrar: '+error.message);return}CH.msgs=CH.msgs.filter(x=>x.id!==id);chRender()},'Borrar')}});
@@ -1643,6 +1645,28 @@ $('#ch-f').addEventListener('submit',ev=>{ev.preventDefault();chSend()});
 $('#ch-in').addEventListener('input',ev=>{const t=ev.target;t.style.height='';t.style.height=Math.min(t.scrollHeight,130)+'px'});
 $('#ch-in').addEventListener('keydown',ev=>{if(ev.key==='Enter'&&!ev.shiftKey&&matchMedia('(pointer:fine)').matches){ev.preventDefault();chSend()}});
 addEventListener('keydown',ev=>{if(ev.key==='Escape'&&CH.open)chClose()});
+
+/* avisos en el móvil (web push) */
+const VAPID='BG3diGdPJgHgYRIs5pdRpaa2h49wmjBuTslav5t6C7fWWNtTjbNI6hnnHfXABMU-WZ3oV3iv5s0p6Dfb64nGpIo';
+const chIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const chStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function chPushState(){if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))return chIOS&&!chStandalone()?'ios-home':'nosupport';if(Notification.permission==='denied')return'denied';return Notification.permission==='granted'&&localStorage.getItem(LS+'_push_'+me.id)?'on':'off'}
+function chPushBox(){const st=chPushState();
+ if(st==='off')return`<div class="ch-p"><span>🔔 Que te avise el móvil cuando te escriban</span><button class="btn" id="ch-push">Activar avisos</button></div>`;
+ if(st==='ios-home')return`<div class="ch-p"><span>🔔 Para que te lleguen avisos en el iPhone: en Safari pulsa <b>Compartir</b> → <b>Añadir a pantalla de inicio</b>, y abre la app desde ese icono. Luego vuelve aquí y pulsa «Activar avisos».</span></div>`;
+ if(st==='denied')return`<div class="ch-p"><span>🔕 Los avisos están bloqueados. Actívalos en Ajustes del móvil → Notificaciones → el nombre de esta app.</span></div>`;
+ return''}
+function b64u(s){const b=atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4));return Uint8Array.from(b,c=>c.charCodeAt(0))}
+async function chPushOn(silent){try{
+ if(!silent){const p=await Notification.requestPermission();if(p!=='granted'){toast('Sin permiso no te pueden llegar avisos');if(CH.open)chRender();return}}
+ const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID)});
+ const j=sub.toJSON();const{error}=await sb.from('push_subs').upsert({endpoint:j.endpoint,user_id:me.id,sub:j});if(error)throw error;
+ localStorage.setItem(LS+'_push_'+me.id,'1');if(!silent){toast('Avisos activados ✅');if(CH.open)chRender()}
+}catch(e){if(!silent)toast('No se pudieron activar los avisos: '+String(e&&(e.message||e)).slice(0,120))}}
+async function chPushOff(){try{const reg=await navigator.serviceWorker.getRegistration();const sub=reg&&await reg.pushManager.getSubscription();if(sub){await sb.from('push_subs').delete().eq('endpoint',sub.endpoint);await sub.unsubscribe()}localStorage.removeItem(LS+'_push_'+me.id)}catch(e){}}
+function chOpenTo(k){if(!me)return;CH.open=true;CH.peer=chCoach()?(k||null):(k===GRP?GRP:me.id);$('#chat').hidden=false;document.body.style.overflow='hidden';chRender(true);chLoad()}
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',ev=>{if(ev.data&&'chat' in ev.data)chOpenTo(ev.data.chat)});
+document.addEventListener('click',ev=>{if(ev.target.id==='ch-push')chPushOn()});
 function chFabPos(){const f=$('#chat-fab'),t=$('#tot');let off=0;if(t&&!$('#v-log').hidden){const r=t.getBoundingClientRect();if(r.height&&r.top<innerHeight)off=Math.max(0,innerHeight-r.top)}f.style.transform=off?`translateY(-${off}px)`:''}
 addEventListener('scroll',chFabPos,{passive:true});addEventListener('resize',chFabPos);setInterval(chFabPos,700);
 /* arranque */
