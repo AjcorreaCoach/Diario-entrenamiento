@@ -70,7 +70,7 @@ details.nt p{font-size:14px;margin:4px 0 8px}
 .sets .h{font-size:12px;color:var(--mut)}
 .sets input{width:100%;text-align:center;padding:8px 4px}
 .st{font:700 13px Outfit;text-align:center;border-radius:6px;padding:6px 0;background:var(--field)}
-.st.TS{background:var(--or);color:#170b30}.st.BO{background:var(--sky);color:#0b0b0c}
+.st.TS{background:var(--or);color:#170b30}.st.BO{background:var(--sky);color:#0b0b0c}.st.RP{background:transparent;color:var(--sky);border:1px solid var(--sky)}
 .exf{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:13px;color:var(--mut);margin-top:8px}
 .badge{font-weight:700}.badge.u{color:var(--up)}.badge.d{color:var(--down)}.badge.e{color:var(--mut)}
 .adj{width:100%;margin-top:8px;font-size:14px;min-height:40px}
@@ -401,7 +401,8 @@ let EX=exIndex();
 const exName=id=>{if(EX[id])return EX[id].n;for(const s of sessList())if(s.ex&&s.ex[id]&&s.ex[id].n)return s.ex[id].n;return id};
 const exMus=id=>{if(EX[id])return EX[id].m;for(const s of sessList())if(s.ex&&s.ex[id]&&s.ex[id].m)return s.ex[id].m;return'Otro'};
 const isTS=e=>!!e.ts;
-const slots=e=>{if(isTS(e)){const a=[{t:'TS',r:e.ts}];for(let i=0;i<(e.boN||0);i++)a.push({t:'BO',r:e.bo||e.ts});return a}return Array.from({length:Math.max(1,e.s||1)},(_,i)=>({t:'S'+(i+1),r:e.r||[0,0,0]}))};
+const rpOf=e=>{const m=String(e.nt||'').match(/serie descanso[^0-9]*\d+\s*s[^0-9]*(\d+)(?:\s*-\s*(\d+))?/i);return m?[+m[1],+(m[2]||m[1]),0]:null};
+const slots=e=>{let a;if(isTS(e)){a=[{t:'TS',r:e.ts}];for(let i=0;i<(e.boN||0);i++)a.push({t:'BO',r:e.bo||e.ts})}else a=Array.from({length:Math.max(1,e.s||1)},(_,i)=>({t:'S'+(i+1),r:e.r||[0,0,0]}));const rp=rpOf(e);if(rp)a.push({t:'RP',r:rp});return a};
 const rng=r=>r[1]?`${r[0]}-${r[1]}`:'fallo';
 const pres=e=>isTS(e)?`TS ${rng(e.ts)} RIR ${e.ts[2]}`+(e.boN?` · ${e.boN>1?e.boN+' ':''}BO ${rng(e.bo)} RIR ${e.bo[2]}`:''):`${e.s}×${rng(e.r)}${e.r[1]?' RIR '+e.r[2]:''}`;
 const dayName=(s)=>{for(const b of S.cfg.blocks)for(const d of b.days)if(d.id===s.day)return d.n;return s.dayN||s.day};
