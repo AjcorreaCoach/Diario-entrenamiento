@@ -14,3 +14,7 @@ Coach y atletas: el primer usuario que se registra es el coach; los demás son a
 ## Instalar en el móvil
 - iPhone (Safari): Compartir > Añadir a pantalla de inicio.
 - Android (Chrome): menú > Instalar app.
+
+## Chat (mensajes)
+Botón 💬 abajo a la derecha: chat privado coach ↔ cada atleta y un "Grupo del equipo" que ven todos.
+Para activarlo, pega `chat.sql` en Supabase > SQL Editor y pulsa Run (una vez). Hasta entonces el botón no aparece.

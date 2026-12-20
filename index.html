@@ -153,6 +153,27 @@ td.n{white-space:nowrap}
 .mwarn{font-size:12px;color:var(--ord);margin-top:4px}
 .calc textarea{width:100%}.calc .res{margin-top:8px}
 .dirty{color:var(--ord);font-weight:600;font-size:14px}
+.cfab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:50%;border:0;background:linear-gradient(135deg,#c4b5fd,#a78bfa);color:#170b30;box-shadow:0 4px 16px #0007;z-index:6;cursor:pointer;display:grid;place-items:center}.cfab[hidden]{display:none}
+.cfab svg{width:28px;height:28px}.cfab b{position:absolute;top:-3px;right:-3px;min-width:22px;height:22px;border-radius:11px;background:#ef4444;color:#fff;font:700 12px/22px Outfit,sans-serif;padding:0 6px}.cfab b[hidden]{display:none}
+#app main{padding-bottom:96px}
+.chat{position:fixed;inset:0;z-index:7;background:var(--bg);display:flex;flex-direction:column}.chat[hidden]{display:none}
+.ch-h{display:flex;align-items:center;gap:6px;padding:calc(6px + env(safe-area-inset-top)) 8px 6px;background:#0b0b0d;color:#fff;border-bottom:1px solid #a78bfa44}
+.ch-h button{background:none;border:0;color:#fff;font-size:24px;min-width:44px;min-height:44px;cursor:pointer;border-radius:10px}
+.ch-h div{flex:1;min-width:0}.ch-h b{display:block;font:700 17px Outfit,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ch-h small{color:#b9bac0;font-size:12px}
+.ch-b{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:6px;-webkit-overflow-scrolling:touch}
+.ch-m{max-width:80%;padding:7px 11px 5px;border-radius:16px 16px 16px 4px;background:var(--card);border:1px solid var(--line);align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15.5px;line-height:1.35}
+.ch-m.me{align-self:flex-end;border-radius:16px 16px 4px 16px;background:#a78bfa;color:#170b30;border-color:transparent}
+.ch-m i{display:block;font:700 12.5px Outfit,sans-serif;font-style:normal;color:var(--ord);margin-bottom:1px}
+.ch-m small{display:block;text-align:right;font-size:11px;opacity:.65;margin-top:2px}.ch-m small .rd{color:#1d4ed8;opacity:1}
+.ch-d{align-self:center;font-size:12px;color:var(--mut);background:var(--card);border-radius:8px;padding:2px 10px;margin:8px 0 2px}
+.ch-e{margin:auto;text-align:center;color:var(--mut);max-width:300px;font-size:14px}
+.ch-f{display:flex;align-items:flex-end;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--card)}.ch-f[hidden]{display:none}
+.ch-f textarea{flex:1;resize:none;height:44px;max-height:130px;border-radius:22px;padding:11px 15px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:16px/1.3 inherit}
+.ch-f button{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:linear-gradient(135deg,#c4b5fd,#a78bfa);color:#170b30;cursor:pointer;display:grid;place-items:center}.ch-f button svg{width:20px;height:20px}
+.ch-r{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+.ch-r .av{flex:none;width:44px;height:44px;border-radius:50%;background:#a78bfa33;color:var(--ord);display:grid;place-items:center;font:700 17px Outfit,sans-serif}
+.ch-r div{flex:1;min-width:0}.ch-r b{display:block;font-weight:700}.ch-r span{display:block;color:var(--mut);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch-r em{font-style:normal;font-size:12px;color:var(--mut);text-align:right}.ch-r em u{display:block;text-decoration:none;margin:4px 0 0 auto;width:fit-content;min-width:20px;height:20px;border-radius:10px;background:#ef4444;color:#fff;font:700 12px/20px Outfit,sans-serif;text-align:center;padding:0 6px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -296,6 +317,8 @@ td.n{white-space:nowrap}
 </main>
 </div>
 <div class="lb" id="lb" hidden role="dialog" aria-label="Foto"><button id="lb-x" aria-label="Cerrar">✕</button><figure><img alt=""><figcaption></figcaption><div class="row" id="lb-act"></div></figure></div>
+<button class="cfab" id="chat-fab" hidden aria-label="Mensajes"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3C6.5 3 2 6.9 2 11.7c0 2.4 1.1 4.6 3 6.2L4.2 21.5c-.1.4.3.7.7.5l3.9-1.9c1 .3 2.1.4 3.2.4 5.5 0 10-3.9 10-8.8S17.5 3 12 3z"/></svg><b hidden></b></button>
+<div class="chat" id="chat" hidden role="dialog" aria-label="Mensajes"><div class="ch-h"><button id="ch-x" aria-label="Volver">‹</button><div><b id="ch-t">Mensajes</b><small id="ch-s"></small></div></div><div class="ch-b" id="ch-b"></div><form class="ch-f" id="ch-f" hidden><textarea id="ch-in" rows="1" placeholder="Escribe un mensaje" maxlength="4000" enterkeyhint="send"></textarea><button type="submit" aria-label="Enviar"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12 2-12 2z"/></svg></button></form></div>
 <div class="toast" id="toast" role="status"></div>
 <div class="hype" id="hype" aria-live="polite"></div>
 <div class="dlg" id="pw-dlg"><div><p><b>Cambiar contraseña</b></p><form id="pw-f"><label class="f">Nueva contraseña<input id="pw-1" type="password" minlength="8" autocomplete="new-password" required></label><label class="f">Repítela<input id="pw-2" type="password" minlength="8" autocomplete="new-password" required></label><p class="note" id="pw-msg">Mínimo 8 caracteres.</p><div class="row"><button class="btn" type="submit" id="pw-y">Guardar</button><button class="btn s" type="button" id="pw-n">Cancelar</button></div></form></div></div>
@@ -1527,6 +1550,7 @@ async function start2(user){
  const last=localStorage.getItem(LS+'_who');await switchTo(profile.role==='coach'&&last&&athletes.some(a=>a.id===last)&&!location.search.includes('reloj')?last:user.id);
  await watchImport();
  setTimeout(fatAlert,1200);setTimeout(chkAlert,1500);
+ chSeenLoad();chLoad().then(chSub);
 }
 /* pantalla de acceso */
 let authMode='in';
@@ -1565,6 +1589,62 @@ document.addEventListener('click',ev=>{const tp=ev.target.closest('[data-tpl]');
 async function copyPlan(){if(!profile||profile.role!=='coach'||uid===me.id)return;
  const{data}=await sb.from('docs').select('data').match({user_id:me.id,col:'config',id:'main'}).maybeSingle();if(!data){toast('Primero guarda tu propio plan');return}
  ask('¿Copiar tu plan de entreno a este atleta? Se sustituyen sus bloques y sesiones; su dieta y terapia no se tocan, y su historial se conserva.',async()=>{const c=clone(S.cfg);c.blocks=clone(data.data.blocks);c.start=c.start||today();await saveCfg(c);ed=null;refresh();toast('Plan copiado')},'Copiar')}
+/* chat: privado coach-atleta y grupo general */
+const GRP='grupo';let CH={msgs:[],ok:false,open:false,peer:null,rt:null,seen:0};
+const chCoach=()=>!!(profile&&profile.role==='coach');
+const chKey=m=>m.athlete_id||GRP;
+function chName(id){if(id===GRP)return'Grupo del equipo';const a=athletes.find(x=>x.id===id);return a?(a.name||a.email):'Atleta'}
+function chSeenLoad(){CH.seen=+(localStorage.getItem(LS+'_chgrp_'+me.id)||0)}
+function chUnread(k){return CH.msgs.filter(m=>m.sender_id!==me.id&&(k==null||chKey(m)===k)&&(m.athlete_id?!m.read_at:m.id>CH.seen)).length}
+function chBadge(){const f=$('#chat-fab');f.hidden=!me||!CH.ok;const n=chUnread(),b=f.querySelector('b');b.hidden=!n;b.textContent=n>99?'99+':n;f.setAttribute('aria-label',n?'Mensajes ('+n+' sin leer)':'Mensajes');try{if(navigator.setAppBadge)n?navigator.setAppBadge(n):navigator.clearAppBadge()}catch(e){}}
+async function chLoad(){if(!sb||!me)return;const{data,error}=await sb.from('messages').select('*').order('id',{ascending:false}).limit(2000);if(error){CH.ok=false;chBadge();return}CH.ok=true;CH.msgs=(data||[]).reverse();chBadge();if(CH.open)chRender()}
+function chSub(){if(CH.rt||!sb)return;CH.rt=sb.channel('chat-'+me.id).on('postgres_changes',{event:'*',schema:'public',table:'messages'},p=>{
+ if(p.eventType==='DELETE'){const id=p.old&&p.old.id;CH.msgs=CH.msgs.filter(x=>x.id!==id)}
+ else{const m=p.new;if(!m||!m.id)return;const i=CH.msgs.findIndex(x=>x.id===m.id);if(i>=0)CH.msgs[i]=m;else{CH.msgs.push(m);if(m.sender_id!==me.id)chPing(m)}}
+ chBadge();if(CH.open)chRender()}).subscribe()}
+function chPing(m){const here=CH.open&&CH.peer===chKey(m)&&document.visibilityState==='visible';if(here)return;
+ const who=m.athlete_id?(chCoach()?chName(m.athlete_id):'Tu coach'):(m.sender_name||'Grupo')+' (grupo)';toast('💬 '+who+': '+m.body.slice(0,60));try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}}
+function chTime(t){return new Date(t).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}
+function chDay(t){const d=new Date(t),n=new Date(),y=new Date();y.setDate(n.getDate()-1);const same=(a,b)=>a.toDateString()===b.toDateString();return same(d,n)?'Hoy':same(d,y)?'Ayer':d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})}
+function chOpen(){CH.open=true;CH.peer=chCoach()?(uid&&uid!==me.id?uid:null):null;$('#chat').hidden=false;document.body.style.overflow='hidden';chRender(true);chLoad()}
+function chClose(){if(CH.peer){CH.peer=null;chRender(true);return}CH.open=false;$('#chat').hidden=true;document.body.style.overflow=''}
+function chGo(k){CH.peer=k;$('#ch-in').value='';chRender(true)}
+function chRender(jump){
+ const b=$('#ch-b');
+ if(!CH.peer){
+  $('#ch-t').textContent='Mensajes';$('#ch-s').textContent=chCoach()?'Tus atletas':'';$('#ch-x').textContent='‹';$('#ch-x').setAttribute('aria-label','Cerrar');$('#ch-f').hidden=true;
+  const keys=chCoach()?[GRP,...athletes.filter(a=>a.id!==me.id).map(a=>a.id)]:[me.id,GRP];
+  for(const m of CH.msgs){const k=chKey(m);if(!keys.includes(k))keys.push(k)}
+  const last=k=>{for(let i=CH.msgs.length-1;i>=0;i--)if(chKey(CH.msgs[i])===k)return CH.msgs[i];return null};
+  const rows=keys.map(k=>({k,m:last(k)}));if(chCoach())rows.sort((a,c)=>(a.k===GRP?-1:c.k===GRP?1:0)||((c.m?c.m.id:0)-(a.m?a.m.id:0)));
+  b.innerHTML=rows.map(({k,m})=>{const nm=k===GRP?'Grupo del equipo':(chCoach()?chName(k):'Tu coach'),n=chUnread(k),ini=k===GRP?'👥':esc((nm.trim()[0]||'?').toUpperCase());
+   const sn=m?((m.sender_id===me.id?'Tú: ':k===GRP?(m.sender_name||'')+': ':'')+m.body):(k===GRP?'Habla con todo el equipo':'Escribe un mensaje privado');
+   return`<button class="ch-r" data-chk="${esc(k)}"><span class="av">${ini}</span><div><b>${esc(nm)}</b><span>${esc(sn)}</span></div><em>${m?esc(chDay(m.created_at)==='Hoy'?chTime(m.created_at):chDay(m.created_at)):''}${n?`<u>${n}</u>`:''}</em></button>`}).join('')||'<p class="ch-e">Aún no tienes atletas.</p>';
+  b.scrollTop=0;return}
+ const k=CH.peer,grp=k===GRP;
+ $('#ch-t').textContent=grp?'Grupo del equipo':chCoach()?chName(k):'Tu coach';$('#ch-s').textContent=grp?'Lo ve todo el equipo':'Privado: solo vosotros dos';$('#ch-x').setAttribute('aria-label','Volver');$('#ch-f').hidden=false;
+ const list=CH.msgs.filter(m=>chKey(m)===k);const nearEnd=b.scrollHeight-b.scrollTop-b.clientHeight<120;let day='';
+ b.innerHTML=list.length?list.map(m=>{const mine=m.sender_id===me.id,d=chDay(m.created_at),sep=d!==day?`<div class="ch-d">${esc(d)}</div>`:'';day=d;
+  return sep+`<div class="ch-m${mine?' me':''}" data-chm="${m.id}">${grp&&!mine?`<i>${esc(m.sender_name||'Atleta')}</i>`:''}${esc(m.body)}<small>${chTime(m.created_at)}${mine&&!grp?` <span class="${m.read_at?'rd':''}" title="${m.read_at?'Leído':'Enviado'}">${m.read_at?'✓✓':'✓'}</span>`:''}</small></div>`}).join(''):`<p class="ch-e">${grp?'Aquí habla todo el equipo: dudas, logros, ánimo… Lo que escribas aquí lo ven todos.':'Conversación privada. Solo la veis tú y '+(chCoach()?esc(chName(k)):'tu coach')+'.'}</p>`;
+ if(jump||nearEnd)b.scrollTop=b.scrollHeight;
+ if(document.visibilityState==='visible')chMark(k)}
+async function chMark(k){
+ if(k===GRP){const mx=Math.max(0,...CH.msgs.filter(m=>!m.athlete_id).map(m=>m.id));if(mx>CH.seen){CH.seen=mx;try{localStorage.setItem(LS+'_chgrp_'+me.id,mx)}catch(e){}chBadge()}return}
+ const ids=CH.msgs.filter(m=>m.athlete_id===k&&m.sender_id!==me.id&&!m.read_at).map(m=>m.id);if(!ids.length)return;
+ const now=new Date().toISOString();for(const m of CH.msgs)if(ids.includes(m.id))m.read_at=now;chBadge();await sb.from('messages').update({read_at:now}).in('id',ids)}
+async function chSend(){const t=$('#ch-in'),body=t.value.trim();if(!body||!CH.peer)return;t.value='';t.style.height='';
+ const{data,error}=await sb.from('messages').insert({athlete_id:CH.peer===GRP?null:CH.peer,sender_id:me.id,body}).select().single();
+ if(error){t.value=body;toast('No se pudo enviar: '+error.message);return}
+ if(!CH.msgs.some(x=>x.id===data.id))CH.msgs.push(data);chRender(true)}
+$('#chat-fab').addEventListener('click',chOpen);$('#ch-x').addEventListener('click',chClose);
+$('#ch-b').addEventListener('click',ev=>{const r=ev.target.closest('[data-chk]');if(r){chGo(r.dataset.chk);return}
+ const m=ev.target.closest('[data-chm]');if(m&&chCoach()&&CH.peer===GRP){const id=+m.dataset.chm;ask('¿Borrar este mensaje para todos?',async()=>{const{error}=await sb.from('messages').delete().eq('id',id);if(error){toast('No se pudo borrar: '+error.message);return}CH.msgs=CH.msgs.filter(x=>x.id!==id);chRender()},'Borrar')}});
+$('#ch-f').addEventListener('submit',ev=>{ev.preventDefault();chSend()});
+$('#ch-in').addEventListener('input',ev=>{const t=ev.target;t.style.height='';t.style.height=Math.min(t.scrollHeight,130)+'px'});
+$('#ch-in').addEventListener('keydown',ev=>{if(ev.key==='Enter'&&!ev.shiftKey&&matchMedia('(pointer:fine)').matches){ev.preventDefault();chSend()}});
+addEventListener('keydown',ev=>{if(ev.key==='Escape'&&CH.open)chClose()});
+function chFabPos(){const f=$('#chat-fab'),t=$('#tot');let off=0;if(t&&!$('#v-log').hidden){const r=t.getBoundingClientRect();if(r.height&&r.top<innerHeight)off=Math.max(0,innerHeight-r.top)}f.style.transform=off?`translateY(-${off}px)`:''}
+addEventListener('scroll',chFabPos,{passive:true});addEventListener('resize',chFabPos);setInterval(chFabPos,700);
 /* arranque */
 $('#date').value=cur.date;
 {const h0=location.hash.slice(1);if(TABS.includes(h0)){tab=h0;for(const v of TABS)$('#v-'+v).hidden=v!==tab;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tab))}}
@@ -1577,7 +1657,7 @@ $('#date').value=cur.date;
  const{data}=await sb.auth.getSession();
  if(data.session&&authMode!=='new')start(data.session.user);else if(authMode==='new'&&!data.session){authMode='reset';renderAuth('El enlace ha caducado o ya se usó. Escribe tu email y te mandamos otro.')}else if(authMode==='new')renderAuth();else if(!data.session&&authMode!=='reset')renderAuth();
  addEventListener('online',()=>{flushQ();pull()});
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me)pull()});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me){pull();chLoad()}});
  setInterval(()=>{if(document.visibilityState==='visible'&&me&&!typing())pull()},90000);
  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
