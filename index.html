@@ -334,7 +334,7 @@ const DEF_DAYS=[
 {id:'pushA',n:'Push A',ex:[
 {id:'tri_uni_cable',n:'Extensiones tríceps unilateral en cable',m:'Tríceps',ts:T(8,10,0),bo:T(8,10,0),boN:2,nt:'Máximo rango de recorrido. Acortamiento y estiramiento completo. Carga pesada.'},
 {id:'press_hombro_gym',n:'Press de hombro Gymleco',m:'Hombro',ts:T(6,8,1),bo:T(8,10,0),boN:1,nt:'Manos a la anchura de los hombros. Rotación interna de codo y brazos alineados, no los abras. Adelanta ligeramente el culo en el asiento.'},
-{id:'press_plano_hammer',n:'Press plano en máquina Hammer',m:'Pecho',ts:T(6,8,1),bo:T(8,10,0),boN:1,nt:'Retracción escapular en todo el recorrido.'},
+{id:'press_plano_hammer',n:'Press plano en máquina Atlantis',m:'Pecho',ts:T(6,8,1),bo:T(8,10,0),boN:1,nt:'Retracción escapular en todo el recorrido.'},
 {id:'elev_lat_maq',n:'Elevaciones laterales en máquina',m:'Hombro',s:2,r:T(10,12,0),nt:'Parciales al final de la segunda serie.'},
 {id:'aperturas_cable',n:'Aperturas en cable sentado en banco',m:'Pecho',s:2,r:T(10,12,0),nt:'Adelanta el culo en el asiento. Céntrate en pegar los bíceps al pecho al final del recorrido.'},
 {id:'fondos_maq',n:'Fondos en máquina',m:'Tríceps',ts:T(8,10,0),bo:T(8,10,0),boN:1,nt:'Aguanta 1" en estiramiento. Profundidad.'},
@@ -411,6 +411,8 @@ async function op(o){if(!sb){return true}try{if(navigator.onLine&&await send(o))
 const put=(path,obj)=>{const[c,i]=path.split('/');return op({op:'put',u:uid,c,i,d:obj})};
 async function saveSession(id,obj){S.sessions[id]=obj;lsSave();return put('sessions/'+id,obj)}
 async function saveBody(id,obj){S.body[id]=obj;lsSave();return put('body/'+id,obj)}
+const EX_RENAME=[[/^press plano en m[aá]quina hammer$/i,'Press plano en máquina Atlantis']];
+function renameEx(c){let ch=false;for(const b of (c&&c.blocks)||[])for(const d of b.days||[])for(const e of d.ex||[])for(const [re,n] of EX_RENAME)if(re.test((e.n||'').trim())){e.n=n;ch=true}return ch}
 async function saveCfg(c){S.cfg=c;lsSave();return put('config/main',c)}
 async function delSession(id){delete S.sessions[id];lsSave();return op({op:'del',u:uid,c:'sessions',i:id})}
 const sessList=()=>Object.values(S.sessions).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.savedAt||'')<(b.savedAt||'')?-1:1);
@@ -760,7 +762,7 @@ $('#hist').addEventListener('click',ev=>{
 function csv(){
  const q=v=>{v=String(v??'');return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
  const rows=[['Fecha','Semana','Bloque','Sesion','Ejercicio','Musculo','Serie','Kg','Reps','RIR','1RM_est','Volumen','Ajustes','Peso_corporal','Notas_sesion']];
- for(const s of sessList()){const bn=(S.cfg.blocks.find(b=>b.id===s.blk)||{}).n||'';for(const id in s.ex||{})for(const x of exSets(s,id))rows.push([s.date,weekOf(s.date),bn,dayName(s),s.ex[id].n||exName(id),s.ex[id].m||exMus(id),x.t,x.kg??'',x.r,x.rir??'',f1(e1(num(x.kg),num(x.r))),f0((num(x.kg)||0)*num(x.r)),s.ex[id].adj||'',s.bw||'',s.notes||''])}
+ for(const s of sessList()){const bn=(S.cfg.blocks.find(b=>b.id===s.blk)||{}).n||'';for(const id in s.ex||{})for(const x of exSets(s,id))rows.push([s.date,weekOf(s.date),bn,dayName(s),EX[id]?EX[id].n:(s.ex[id].n||exName(id)),s.ex[id].m||exMus(id),x.t,x.kg??'',x.r,x.rir??'',f1(e1(num(x.kg),num(x.r))),f0((num(x.kg)||0)*num(x.r)),s.ex[id].adj||'',s.bw||'',s.notes||''])}
  return rows.map(r=>r.map(q).join(';')).join('\n');
 }
 async function dl(name,blob){const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
@@ -1551,6 +1553,7 @@ async function pull(first){
   const n={sessions:{},body:{},days:{},labs:{},photos:{}};let cfg=null;for(const r of all){if(r.col==='config'&&r.id==='main')cfg=r.data;else if(n[r.col])n[r.col][r.id]=r.data}
   Object.assign(S,n);
   if(cfg&&Array.isArray(cfg.blocks)&&cfg.blocks.length)S.cfg=cfg;else{S.cfg=S.cfg||defCfg(uid===me.id&&profile&&profile.role==='coach');}
+  if(me&&uid===me.id&&renameEx(S.cfg))await saveCfg(S.cfg);
   mode='db';lastErr='';after(first);
  }catch(e){lastErr=String(e&&(e.message||e.code)||e).slice(0,200)+(e&&e.code?' ['+e.code+']':'');toast('No se pudo conectar ('+lastErr+'). Trabajas con lo guardado en este dispositivo.');if(tab==='hist')renderTab()}
  pulling=false;
