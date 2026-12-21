@@ -21,3 +21,7 @@ Para activarlo, pega `chat.sql` en Supabase > SQL Editor y pulsa Run (una vez). 
 Avisos en el móvil: en Supabase > Edge Functions crea la función `chat-push` con el código de `supabase/functions/chat-push/index.ts`
 y la clave privada VAPID (en el secreto `VAPID_PRIVATE_JWK`, o pegada en el código solo en Supabase). Luego cada usuario pulsa «Activar avisos» en el chat.
 En iPhone los avisos solo funcionan con la app añadida a la pantalla de inicio (iOS 16.4 o posterior).
+
+## Pagos
+Pestaña «Pagos», solo para el coach: tarifa y próximo pago de cada cliente, aviso al abrir la app unos días antes, recordatorio por el chat e historial.
+Se guarda en los datos del propio coach (`docs`, col `pagos`), así que los atletas no pueden leerlo. No necesita SQL nuevo.

@@ -37,6 +37,7 @@ header p{margin:4px 0 14px;font-size:15px}
 .fmeter{position:relative;height:10px;border-radius:6px;margin:12px 0 4px;background:linear-gradient(90deg,var(--up) 0 35%,light-dark(#c9a400,#facc15) 35% 60%,var(--down) 60%)}.fmeter i{position:absolute;top:-4px;width:4px;height:18px;margin-left:-2px;border-radius:2px;background:var(--ink)}
 .fsigs{display:grid;gap:8px;margin-top:12px}.fsig{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--field);text-align:left;color:var(--ink);font:inherit}.fsig .fdot{margin-top:5px}.fsig b{display:block;font:600 15px Outfit,sans-serif}.fsig small{display:block;font-size:13px;color:var(--mut);margin-top:2px}
 .chkp{border-color:#fbbf2466;background:#fbbf2414}.chkday{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:4px 0 12px;font-size:14px;color:var(--mut)}.chkday b{color:var(--ink)}.chkday select{width:auto}.chkrow{display:flex;gap:10px;align-items:center}.chkrow .fwho{flex:1;min-width:0}.chkrow select{width:auto;flex:none}
+.pgr>div{flex:1}.pgr .row{margin-top:10px}.pgr .btn{font-size:15px;padding:8px 14px}.pgr details{margin-top:8px}.pgf{display:grid;gap:10px;margin-top:10px}.pgf input,.pgf select{width:100%}.pgk{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pgk div{background:var(--field);border-radius:12px;padding:10px 12px}.pgk b{display:block;font:700 22px/1.2 Outfit,sans-serif}.pgk span{font-size:13px;color:var(--mut)}.pgt{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-bottom:10px}.pgt input{width:100%}.pgl{display:flex;justify-content:space-between;gap:10px;margin:0;padding:10px 0;border-top:1px solid var(--line)}.pgl span{color:var(--mut)}
 .fwho{cursor:pointer;width:100%}.fwho[aria-current]{border-color:var(--ord)}.fx{border:0;background:none;color:inherit;cursor:pointer;padding:0 0 0 6px;font-size:13px}
 .kpi i{font-style:normal;font-size:13px;font-weight:600;color:#c4b5fd}
 @media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -190,6 +191,7 @@ td.n{white-space:nowrap}
   <div class="kpis" id="kpis"></div>
   <button class="fpill" id="fatpill" hidden></button>
   <button class="fpill chkp" id="chkpill" hidden></button>
+  <button class="fpill chkp" id="pagpill" hidden></button>
   <nav role="tablist">
    <button role="tab" data-t="log" aria-selected="true">Registrar</button>
    <button role="tab" data-t="day" aria-selected="false">Dieta y salud</button>
@@ -198,6 +200,7 @@ td.n{white-space:nowrap}
    <button role="tab" data-t="weeks" aria-selected="false">Semanas</button>
    <button role="tab" data-t="hist" aria-selected="false">Historial</button>
    <button role="tab" data-t="plan" aria-selected="false">Plan</button>
+   <button role="tab" data-t="pagos" id="t-pagos" aria-selected="false" hidden>Pagos</button>
   </nav>
  </div>
 </header>
@@ -315,6 +318,7 @@ td.n{white-space:nowrap}
   <div class="card" id="p-nutri"></div>
   <div class="tot" id="p-save"></div>
  </section>
+ <section id="v-pagos" hidden></section>
 </main>
 </div>
 <div class="lb" id="lb" hidden role="dialog" aria-label="Foto"><button id="lb-x" aria-label="Cerrar">✕</button><figure><img alt=""><figcaption></figcaption><div class="row" id="lb-act"></div></figure></div>
@@ -1422,11 +1426,11 @@ function renderHeader(){
 }
 
 /* ---------- navegación ---------- */
-let tab='log';const TABS=['log','day','prog','fotos','weeks','hist','plan'];
+let tab='log';const TABS=['log','day','prog','fotos','weeks','hist','plan','pagos'];
 function show(t){if(tab==='plan'&&t!=='plan'&&dirty){ask('Tienes cambios del plan sin guardar. ¿Salir y descartarlos?',()=>{dirty=false;ed=null;show(t)},'Descartar');return}
  tab=t;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));for(const v of TABS)$('#v-'+v).hidden=v!==t;
- try{window.history.replaceState(null,'','#'+t)}catch(e){}renderTab()}
-function renderTab(){if(tab==='log')renderLog();else if(tab==='day')renderDay();else if(tab==='prog'){renderProg();renderHealth()}else if(tab==='fotos')renderFotos();else if(tab==='weeks')renderWeeks();else if(tab==='hist')renderHist();else renderPlan()}
+ try{window.history.replaceState(null,'','#'+t)}catch(e){}PG.ed=null;PG.edT=false;renderTab()}
+function renderTab(){if(tab==='log')renderLog();else if(tab==='day')renderDay();else if(tab==='prog'){renderProg();renderHealth()}else if(tab==='fotos')renderFotos();else if(tab==='weeks')renderWeeks();else if(tab==='hist')renderHist();else if(tab==='pagos'){if(!PG.ed&&!PG.edT)renderPagos()}else renderPlan()}
 document.querySelector('nav').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b)show(b.dataset.t)});
 function refresh(){HC={};EX=exIndex();renderHeader();if(tab==='log')renderLog();else if(tab==='plan'){if(!dirty){ed=null;renderPlan()}}else renderTab()}
 const ro=new ResizeObserver(()=>{if(tab==='prog'&&S.cfg){drawEx();renderProg();renderHealth()}});ro.observe($('#v-prog'));
@@ -1574,10 +1578,10 @@ async function start2(user){
  if(started)return;started=true;me=user;$('#auth').hidden=true;$('#app').hidden=false;
  let p=null;for(let i=0;i<3&&!p;i++){const{data,error}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();if(error){lastErr='Perfil: '+error.message+(error.code?' ['+error.code+']':'');toast(lastErr)}p=data;if(!p)await new Promise(r=>setTimeout(r,700))}
  profile=p||{id:user.id,name:user.email,role:'athlete'};
- await loadAthletes();
+ await loadAthletes();if(tab==='pagos'&&!chCoach())show('log');
  const last=localStorage.getItem(LS+'_who');await switchTo(profile.role==='coach'&&last&&athletes.some(a=>a.id===last)&&!location.search.includes('reloj')?last:user.id);
  await watchImport();
- setTimeout(fatAlert,1200);setTimeout(chkAlert,1500);
+ setTimeout(fatAlert,1200);setTimeout(chkAlert,1500);pgLoad().then(()=>setTimeout(pgAlert,1800));
  chSeenLoad();chLoad().then(()=>{chSub();const q=new URLSearchParams(location.search);if(q.has('chat')){window.history.replaceState(null,'',location.pathname);if(CH.ok)chOpenTo(q.get('chat'))}if(chPushState()==='on')chPushOn(true)});
 }
 /* pantalla de acceso */
@@ -1635,8 +1639,8 @@ function chPing(m){const here=CH.open&&CH.peer===chKey(m)&&document.visibilitySt
 function chTime(t){return new Date(t).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}
 function chDay(t){const d=new Date(t),n=new Date(),y=new Date();y.setDate(n.getDate()-1);const same=(a,b)=>a.toDateString()===b.toDateString();return same(d,n)?'Hoy':same(d,y)?'Ayer':d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})}
 function chOpen(){CH.open=true;CH.peer=chCoach()?(uid&&uid!==me.id?uid:null):null;$('#chat').hidden=false;document.body.style.overflow='hidden';chRender(true);chLoad()}
-function chClose(){if(CH.peer){CH.peer=null;chRender(true);return}CH.open=false;$('#chat').hidden=true;document.body.style.overflow=''}
-function chGo(k){CH.peer=k;$('#ch-in').value='';chRender(true)}
+function chClose(){if(PG.rem){PG.rem=null;$('#ch-in').value=''}if(CH.peer){CH.peer=null;chRender(true);return}CH.open=false;$('#chat').hidden=true;document.body.style.overflow=''}
+function chGo(k){PG.rem=null;CH.peer=k;$('#ch-in').value='';chRender(true)}
 function chRender(jump){
  const b=$('#ch-b');
  if(!CH.peer){
@@ -1664,7 +1668,7 @@ async function chMark(k){
 async function chSend(){const t=$('#ch-in'),body=t.value.trim();if(!body||!CH.peer)return;t.value='';t.style.height='';
  const{data,error}=await sb.from('messages').insert({athlete_id:CH.peer===GRP?null:CH.peer,sender_id:me.id,body}).select().single();
  if(error){t.value=body;toast('No se pudo enviar: '+error.message);return}
- if(!CH.msgs.some(x=>x.id===data.id))CH.msgs.push(data);chRender(true);chPushSend(data.id)}
+ if(!CH.msgs.some(x=>x.id===data.id))CH.msgs.push(data);chRender(true);chPushSend(data.id);if(PG.rem&&PG.rem===CH.peer)pgReminded(PG.rem);PG.rem=null}
 async function chPushSend(id){try{for(const n of ['chat-push','Chat-push']){const{error}=await sb.functions.invoke(n,{body:{id}});if(!error||!(error.context&&error.context.status===404))break}}catch(e){}}
 $('#chat-fab').addEventListener('click',chOpen);$('#ch-x').addEventListener('click',chClose);
 $('#ch-b').addEventListener('click',ev=>{const r=ev.target.closest('[data-chk]');if(r){chGo(r.dataset.chk);return}
@@ -1697,6 +1701,90 @@ if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('messag
 document.addEventListener('click',ev=>{if(ev.target.id==='ch-push')chPushOn()});
 function chFabPos(){const f=$('#chat-fab'),t=$('#tot');let off=0;if(t&&!$('#v-log').hidden){const r=t.getBoundingClientRect();if(r.height&&r.top<innerHeight)off=Math.max(0,innerHeight-r.top)}f.style.transform=off?`translateY(-${off}px)`:''}
 addEventListener('scroll',chFabPos,{passive:true});addEventListener('resize',chFabPos);setInterval(chFabPos,700);
+/* ---------- pagos de clientes (solo coach) ----------
+   Se guardan en los docs del propio coach (col "pagos"), que los atletas no pueden leer.
+   pagos/tarifas: {items:[{id,n,months,price}],ahead} · pagos/<id de atleta o m…>: {n,tar,price,due,day,hist:[{d,due,amt,tar}],rem} */
+const PG_DEF={items:[{id:'t3',n:'Trimestral',months:3,price:null},{id:'t6',n:'Semestral',months:6,price:null},{id:'t12',n:'Anual',months:12,price:null}],ahead:7};
+let PG={docs:{},ed:null,edT:false,rem:null};
+const pgKey=()=>LS+'_pagos_'+me.id;
+const pgCfg=()=>PG.docs.tarifas||PG_DEF;
+const pgTar=id=>pgCfg().items.find(t=>t.id===id);
+const eur=n=>n.toLocaleString('es-ES',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})+' €';
+const fmtL=s=>pd(s).toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'});
+const pgPrice=c=>c.price!=null?c.price:(pgTar(c.tar)||{}).price??null;
+/* suma meses conservando el día original: 31 ene → 30 abr → 31 jul */
+function addMonths(s,n,day){const d=pd(s),y=d.getFullYear(),m=d.getMonth()+n;return ds(new Date(y,m,Math.min(day||d.getDate(),new Date(y,m+1,0).getDate())))}
+function pgCache(){try{localStorage.setItem(pgKey(),JSON.stringify(PG.docs))}catch(e){}}
+async function pgLoad(){if(!sb||!chCoach())return;
+ if(!Object.keys(PG.docs).length)try{PG.docs=JSON.parse(localStorage.getItem(pgKey())||'{}')}catch(e){}
+ try{const{data,error}=await sb.from('docs').select('id,data').eq('user_id',me.id).eq('col','pagos');if(!error){const n={};for(const r of data)n[r.id]=r.data;
+  for(const o of qGet())if(o.u===me.id&&o.c==='pagos'){if(o.op==='del')delete n[o.i];else n[o.i]=o.d}
+  PG.docs=n;pgCache()}}catch(e){}
+ pgPill();if(tab==='pagos'&&!PG.ed&&!PG.edT)renderPagos()}
+async function pgSave(id,d){PG.docs[id]=d;pgCache();pgPill();return op({op:'put',u:me.id,c:'pagos',i:id,d})}
+async function pgDel(id){delete PG.docs[id];pgCache();pgPill();return op({op:'del',u:me.id,c:'pagos',i:id})}
+function pgRows(){const t=today(),ah=pgCfg().ahead??7,ids=new Set(athletes.filter(a=>a.id!==me.id).map(a=>a.id));for(const k in PG.docs)if(k!=='tarifas')ids.add(k);
+ return[...ids].map(id=>{const c=PG.docs[id]||null,a=athletes.find(x=>x.id===id);const days=c&&c.due?Math.round((pd(c.due)-pd(t))/864e5):null;
+  return{id,c,acc:!!a,n:a?(a.name||a.email||'Atleta'):(c&&c.n)||'Cliente',days,st:days==null?'none':days<0?'late':days<=ah?'soon':'ok'}})
+  .sort((x,y)=>(x.days==null)-(y.days==null)||(x.days-y.days)||x.n.localeCompare(y.n))}
+const pgWhen=d=>d<-1?`Hace ${-d} días que tocaba`:d===-1?'Tocaba ayer':d===0?'Toca hoy':d===1?'Toca mañana':`Quedan ${d} días`;
+function pgPill(){const b=$('#t-pagos'),p=$('#pagpill');const on=!!me&&chCoach();b.hidden=!on;if(!on){p.hidden=true;return}
+ const r=pgRows().filter(x=>x.st==='late'||x.st==='soon'),l=r.filter(x=>x.st==='late').length;b.textContent=r.length?`Pagos (${r.length})`:'Pagos';p.hidden=!r.length;
+ if(r.length)p.innerHTML=`<span aria-hidden="true">💶</span>${r.length===1?`${esc(r[0].n)}: ${pgWhen(r[0].days).toLowerCase()} el pago`:`${r.length} pagos por cobrar${l?` · ${l} con retraso`:''}`}<u>Ver</u>`}
+function pgAlert(){if(!me||!chCoach()||tab==='pagos'||typing()||$('#dlg').style.display==='flex')return;const r=pgRows().filter(x=>x.st==='late'||x.st==='soon');if(!r.length)return;
+ const k=LS+'_pagal';if(localStorage.getItem(k)===today())return;localStorage.setItem(k,today());
+ ask('💶 Pagos de tus clientes\n\n'+r.slice(0,6).map(x=>`${x.n}: ${pgWhen(x.days).toLowerCase()}`).join('\n')+(r.length>6?`\ny ${r.length-6} más`:''),()=>show('pagos'),'Ver pagos','Luego','btn')}
+function pgMsg(r){const t=pgTar(r.c.tar),p=pgPrice(r.c);return`Hola ${r.n.trim().split(/\s+/)[0]} 👋 Te recuerdo que ${r.days<0?'el '+fmtL(r.c.due)+' tocaba':r.days===0?'hoy toca':'el '+fmtL(r.c.due)+' toca'} renovar tu tarifa${t?' '+t.n.toLowerCase():''}${p!=null?' ('+eur(p)+')':''}. Cuando lo tengas hecho, avísame por aquí. ¡Gracias!`}
+function pgForm(id){const c=PG.docs[id]||{},man=!athletes.some(a=>a.id===id);const T=pgCfg().items;
+ return`<form class="pgf" data-pgf="${esc(id)}">${man?`<label class="f">Nombre<input name="n" required maxlength="60" value="${esc(c.n||'')}"></label>`:''}
+ <label class="f">Tarifa<select name="tar">${T.map(t=>`<option value="${esc(t.id)}"${t.id===c.tar?' selected':''}>${esc(t.n)}${t.price!=null?' · '+eur(t.price):''}</option>`).join('')}</select></label>
+ <label class="f">Próximo pago<input type="date" name="due" required value="${esc(c.due||'')}"></label>
+ <label class="f">Precio especial (€)<input name="price" inputmode="decimal" placeholder="Solo si es distinto al de la tarifa" value="${c.price!=null?esc(String(c.price).replace('.',',')):''}"></label>
+ <div class="row"><button class="btn" type="submit">Guardar</button><button class="btn s" type="button" data-pg="cancel">Cancelar</button>${PG.docs[id]?`<button class="btn d" type="button" data-pg="del" data-id="${esc(id)}">Quitar</button>`:''}</div></form>`}
+function renderPagos(){const el=$('#v-pagos');if(!me||!chCoach()){el.innerHTML='';return}
+ const R=pgRows(),C=pgCfg(),yr=today().slice(0,4);let got=0,np=0;for(const r of R)for(const h of (r.c&&r.c.hist)||[])if(h.d.slice(0,4)===yr){got+=h.amt||0;np++}
+ const due=R.filter(r=>r.st==='late'||r.st==='soon'),dueT=due.reduce((a,r)=>a+(pgPrice(r.c)||0),0);
+ const col={late:LVC.r,soon:LVC.y,ok:'var(--up)',none:'var(--mut)'};
+ const card=r=>{const c=r.c;if(PG.ed===r.id)return`<div class="fsig pgr"><div><b>${esc(r.n)}</b>${pgForm(r.id)}</div></div>`;
+  if(r.st==='none')return`<div class="fsig pgr"><span class="fdot" style="background:${col.none}"></span><div><b>${esc(r.n)}</b><small>Sin tarifa</small><div class="row"><button class="btn s" data-pg="edit" data-id="${esc(r.id)}">Poner tarifa</button></div></div></div>`;
+  const t=pgTar(c.tar),p=pgPrice(c),h=c.hist||[],act=r.st!=='ok';
+  return`<div class="fsig pgr"><span class="fdot" style="background:${col[r.st]}"></span><div><b>${esc(r.n)}</b><small>${esc(t?t.n:'Tarifa')}${p!=null?' · '+eur(p):''}</small><small><span style="color:${col[r.st]};font-weight:700">${pgWhen(r.days)}</span> · ${fmtL(c.due)}</small>${c.rem&&c.rem.due===c.due?`<small>Recordatorio enviado el ${fmtD(c.rem.d)}</small>`:''}
+  <div class="row"><button class="btn${act?'':' s'}" data-pg="paid" data-id="${esc(r.id)}">Ya ha pagado</button>${act?`<button class="btn s" data-pg="rem" data-id="${esc(r.id)}">Recordárselo</button>`:''}<button class="btn s" data-pg="edit" data-id="${esc(r.id)}">Editar</button></div>
+  ${h.length?`<details class="nt"><summary>Pagos anteriores (${h.length})</summary>${h.slice().reverse().map(x=>`<p>${fmtL(x.d)}${x.tar?' · '+esc(x.tar):''}${x.amt!=null?' · '+eur(x.amt):''}</p>`).join('')}<button class="btn s" data-pg="undo" data-id="${esc(r.id)}">Deshacer el último</button></details>`:''}</div></div>`};
+ el.innerHTML=`<div class="card"><h2>Pagos de tus clientes</h2><p class="sub">Solo lo ves tú. Te aviso ${C.ahead?`${C.ahead} ${C.ahead===1?'día':'días'} antes`:'el mismo día'}, al abrir la app.</p>
+ <div class="pgk"><div><b>${eur(dueT)}</b><span>Por cobrar ahora (${due.length})</span></div><div><b>${eur(got)}</b><span>Cobrado en ${yr} (${np})</span></div></div>
+ <div class="fsigs">${R.map(card).join('')||'<p class="sub">Aún no tienes clientes en la app.</p>'}${PG.ed&&!R.some(r=>r.id===PG.ed)?`<div class="fsig pgr"><div><b>Cliente sin cuenta</b>${pgForm(PG.ed)}</div></div>`:''}</div>
+ ${PG.ed?'':'<div class="row" style="margin-top:12px"><button class="btn s" data-pg="new">Añadir cliente sin cuenta</button></div>'}</div>
+ <div class="card"><div class="exh"><h2>Tus tarifas</h2>${PG.edT?'':'<button class="btn s" data-pg="tar">Editar</button>'}</div>
+ ${PG.edT?`<form id="pg-tf">${C.items.map(t=>`<div class="pgt"><label class="f">Nombre<input name="n_${esc(t.id)}" required maxlength="40" value="${esc(t.n)}"></label><label class="f">Meses<input name="m_${esc(t.id)}" type="number" inputmode="numeric" min="1" max="36" required value="${t.months}"></label><label class="f">Precio (€)<input name="p_${esc(t.id)}" inputmode="decimal" value="${t.price!=null?esc(String(t.price).replace('.',',')):''}"></label></div>`).join('')}
+ <label class="f">Avisarme con antelación (días)<input name="ahead" type="number" inputmode="numeric" min="0" max="60" required value="${C.ahead??7}"></label><div class="row" style="margin-top:12px"><button class="btn" type="submit">Guardar tarifas</button><button class="btn s" type="button" data-pg="cancel">Cancelar</button></div></form>`
+ :C.items.map(t=>`<p class="pgl"><b>${esc(t.n)}</b><span>cada ${t.months===1?'mes':t.months+' meses'} · ${t.price!=null?eur(t.price):'sin precio'}</span></p>`).join('')}</div>`}
+/* precio vacío = null; texto que no es un número = NaN */
+function pgNum(v){v=String(v||'').replace(/[€\s]/g,'');if(!v)return null;if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(v))v=v.replace(/\./g,'');v=v.replace(',','.');return/^\d+(\.\d+)?$/.test(v)?+v:NaN}
+async function pgReminded(id){const c=PG.docs[id];if(!c||!c.due)return;await pgSave(id,{...c,rem:{d:today(),due:c.due}});if(tab==='pagos'&&!PG.ed&&!PG.edT)renderPagos()}
+async function pgRemind(r){const m=pgMsg(r);
+ if(r.acc&&CH.ok){PG.rem=r.id;chOpenTo(r.id);const i=$('#ch-in');i.value=m;i.dispatchEvent(new Event('input'));return}
+ if(navigator.share){try{await navigator.share({text:m});await pgReminded(r.id)}catch(e){}return}
+ try{await navigator.clipboard.writeText(m);toast('Mensaje copiado: pégalo donde quieras')}catch(e){toast('No se pudo copiar el mensaje')}}
+$('#pagpill').addEventListener('click',()=>{show('pagos');scrollTo({top:0,behavior:'smooth'})});
+$('#v-pagos').addEventListener('click',ev=>{const b=ev.target.closest('[data-pg]');if(!b)return;const k=b.dataset.pg,id=b.dataset.id,r=id&&pgRows().find(x=>x.id===id);
+ if(k==='cancel'){PG.ed=null;PG.edT=false;renderPagos()}
+ else if(k==='tar'){PG.ed=null;PG.edT=true;renderPagos()}
+ else if(k==='new'){PG.edT=false;PG.ed=newId('m');renderPagos();const i=$('#v-pagos .pgf input');i&&i.focus()}
+ else if(!r)return;
+ else if(k==='edit'){PG.edT=false;PG.ed=id;renderPagos()}
+ else if(k==='del')ask(`¿Quitar los pagos de ${r.n}? Se borra también su historial de pagos. Su cuenta y su plan no se tocan.`,async()=>{PG.ed=null;await pgDel(id);renderPagos()},'Quitar');
+ else if(k==='rem')pgRemind(r);
+ else if(k==='paid'){const c=r.c,t=pgTar(c.tar);if(!t){toast('Elige antes una tarifa en Editar');return}const p=pgPrice(c),nx=addMonths(c.due,t.months,c.day);
+  ask(`¿${r.n} ha pagado${p!=null?' '+eur(p):''}?\n\nSu próximo pago pasará al ${fmtL(nx)}.`,async()=>{const n={...c,due:nx,hist:[...(c.hist||[]),{d:today(),due:c.due,amt:p,tar:t.n}]};delete n.rem;await pgSave(id,n);renderPagos();toast('Pago apuntado')},'Sí, ha pagado','Cancelar','btn')}
+ else if(k==='undo'){const h=(r.c.hist||[]).slice(),l=h.pop();if(l)ask(`¿Deshacer el pago del ${fmtL(l.d)}? El próximo pago vuelve al ${fmtL(l.due)}.`,async()=>{await pgSave(id,{...r.c,due:l.due,day:Math.max(pd(l.due).getDate(),r.c.day||0),hist:h});renderPagos()},'Deshacer')}});
+$('#v-pagos').addEventListener('submit',async ev=>{ev.preventDefault();const f=ev.target,g=k=>(f.elements[k]?f.elements[k].value:'').trim();
+ if(f.id==='pg-tf'){const items=pgCfg().items.map(t=>({id:t.id,n:g('n_'+t.id),months:Math.round(+g('m_'+t.id)),price:pgNum(g('p_'+t.id))}));if(items.some(t=>Number.isNaN(t.price))){toast('Revisa los precios: solo números, por ejemplo 150 o 149,90');return}
+  PG.edT=false;await pgSave('tarifas',{items,ahead:Math.round(+g('ahead'))});renderPagos();toast('Tarifas guardadas');return}
+ const id=f.dataset.pgf;if(!id)return;const price=pgNum(g('price'));if(Number.isNaN(price)){toast('Revisa el precio: solo números, por ejemplo 150 o 149,90');return}
+ const old=PG.docs[id]||{},a=athletes.find(x=>x.id===id),dt=g('due');const n={...old,n:a?(a.name||a.email):g('n'),tar:g('tar'),price,due:dt,day:old.due===dt&&old.day?old.day:pd(dt).getDate(),hist:old.hist||[]};
+ PG.ed=null;await pgSave(id,n);renderPagos();toast('Guardado')});
+
 /* arranque */
 $('#date').value=cur.date;
 {const h0=location.hash.slice(1);if(TABS.includes(h0)){tab=h0;for(const v of TABS)$('#v-'+v).hidden=v!==tab;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tab))}}
@@ -1709,7 +1797,7 @@ $('#date').value=cur.date;
  const{data}=await sb.auth.getSession();
  if(data.session&&authMode!=='new')start(data.session.user);else if(authMode==='new'&&!data.session){authMode='reset';renderAuth('El enlace ha caducado o ya se usó. Escribe tu email y te mandamos otro.')}else if(authMode==='new')renderAuth();else if(!data.session&&authMode!=='reset')renderAuth();
  addEventListener('online',()=>{flushQ();pull()});
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me){pull();chLoad()}});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me){pull();chLoad();pgLoad()}});
  setInterval(()=>{if(document.visibilityState==='visible'&&me&&!typing())pull()},90000);
  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
