@@ -37,7 +37,7 @@ header p{margin:4px 0 14px;font-size:15px}
 .fmeter{position:relative;height:10px;border-radius:6px;margin:12px 0 4px;background:linear-gradient(90deg,var(--up) 0 35%,light-dark(#c9a400,#facc15) 35% 60%,var(--down) 60%)}.fmeter i{position:absolute;top:-4px;width:4px;height:18px;margin-left:-2px;border-radius:2px;background:var(--ink)}
 .fsigs{display:grid;gap:8px;margin-top:12px}.fsig{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--field);text-align:left;color:var(--ink);font:inherit}.fsig .fdot{margin-top:5px}.fsig b{display:block;font:600 15px Outfit,sans-serif}.fsig small{display:block;font-size:13px;color:var(--mut);margin-top:2px}
 .chkp{border-color:#fbbf2466;background:#fbbf2414}.chkday{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:4px 0 12px;font-size:14px;color:var(--mut)}.chkday b{color:var(--ink)}.chkday select{width:auto}.chkrow{display:flex;gap:10px;align-items:center}.chkrow .fwho{flex:1;min-width:0}.chkrow select{width:auto;flex:none}
-.pgr>div{flex:1}.pgr .row{margin-top:10px}.pgr .btn{font-size:15px;padding:8px 14px}.pgr details{margin-top:8px}.pgf{display:grid;gap:10px;margin-top:10px}.pgf input,.pgf select{width:100%}.pgk{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pgk div{background:var(--field);border-radius:12px;padding:10px 12px}.pgk b{display:block;font:700 22px/1.2 Outfit,sans-serif}.pgk span{font-size:13px;color:var(--mut)}.pgt{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-bottom:10px}.pgt input{width:100%}.pgl{display:flex;justify-content:space-between;gap:10px;margin:0;padding:10px 0;border-top:1px solid var(--line)}.pgl span{color:var(--mut)}
+.pgr>div{flex:1}.pgr .row{margin-top:10px}.pgr .btn{font-size:15px;padding:8px 14px}.pgr details{margin-top:8px}.pgf{display:grid;gap:10px;margin-top:10px}.pgf input:not([type=checkbox]),.pgf select{width:100%;min-width:0;max-width:100%}.pgf input[type=date]{-webkit-appearance:none;appearance:none;min-height:44px}.hyp-t input[type=checkbox]{width:20px;height:20px;min-height:0;flex:none}.pgk{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pgk div{background:var(--field);border-radius:12px;padding:10px 12px}.pgk b{display:block;font:700 22px/1.2 Outfit,sans-serif}.pgk span{font-size:13px;color:var(--mut)}.pgt{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-bottom:10px}.pgt input{width:100%}.pgt .btn{grid-column:1/-1;justify-self:start;font-size:14px;padding:6px 12px}.pgl{display:flex;justify-content:space-between;gap:10px;margin:0;padding:10px 0;border-top:1px solid var(--line)}.pgl span{color:var(--mut)}
 .fwho{cursor:pointer;width:100%}.fwho[aria-current]{border-color:var(--ord)}.fx{border:0;background:none;color:inherit;cursor:pointer;padding:0 0 0 6px;font-size:13px}
 .kpi i{font-style:normal;font-size:13px;font-weight:600;color:#c4b5fd}
 @media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -1745,10 +1745,12 @@ addEventListener('scroll',chFabPos,{passive:true});addEventListener('resize',chF
 /* ---------- pagos de clientes (solo coach) ----------
    Se guardan en los docs del propio coach (col "pagos"), que los atletas no pueden leer.
    pagos/tarifas: {items:[{id,n,months,price}],ahead} · pagos/<id de atleta o m…>: {n,tar,price,due,day,hist:[{d,due,amt,tar}],rem} */
-const PG_DEF={items:[{id:'t3',n:'Trimestral',months:3,price:null},{id:'t6',n:'Semestral',months:6,price:null},{id:'t12',n:'Anual',months:12,price:null}],ahead:7};
-let PG={docs:{},ed:null,edT:false,rem:null,log:null};
+const PG_MES={id:'t1',n:'Mensual',months:1,price:null};
+const PG_DEF={items:[PG_MES,{id:'t3',n:'Trimestral',months:3,price:null},{id:'t6',n:'Semestral',months:6,price:null},{id:'t12',n:'Anual',months:12,price:null}],ahead:7};
+let PG={docs:{},ed:null,edT:false,rem:null,log:null,tf:null};
 const pgKey=()=>LS+'_pagos_'+me.id;
-const pgCfg=()=>PG.docs.tarifas||PG_DEF;
+/* v:2 = guardada con la lista editable; las de antes no tenían la mensual */
+const pgCfg=()=>{const c=PG.docs.tarifas;return!c?PG_DEF:c.v===2||c.items.some(t=>t.months===1)?c:{...c,items:[PG_MES,...c.items]}};
 const pgTar=id=>pgCfg().items.find(t=>t.id===id);
 const eur=n=>n.toLocaleString('es-ES',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})+' €';
 const fmtL=s=>pd(s).toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'});
@@ -1803,13 +1805,15 @@ function renderPagos(){const el=$('#v-pagos');if(!me||!chCoach()){el.innerHTML='
  <div class="fsigs">${R.map(card).join('')||'<p class="sub">Aún no tienes clientes en la app.</p>'}${PG.ed&&!R.some(r=>r.id===PG.ed)?`<div class="fsig pgr"><div><b>Cliente sin cuenta</b>${pgForm(PG.ed)}</div></div>`:''}</div>
  ${PG.ed?'':'<div class="row" style="margin-top:12px"><button class="btn s" data-pg="new">Añadir cliente sin cuenta</button></div>'}</div>
  <div class="card"><div class="exh"><h2>Tus tarifas</h2>${PG.edT?'':'<button class="btn s" data-pg="tar">Editar</button>'}</div>
- ${PG.edT?`<form id="pg-tf">${C.items.map(t=>`<div class="pgt"><label class="f">Nombre<input name="n_${esc(t.id)}" required maxlength="40" value="${esc(t.n)}"></label><label class="f">Meses<input name="m_${esc(t.id)}" type="number" inputmode="numeric" min="1" max="36" required value="${t.months}"></label><label class="f">Precio (€)<input name="p_${esc(t.id)}" inputmode="decimal" value="${t.price!=null?esc(String(t.price).replace('.',',')):''}"></label></div>`).join('')}
+ ${PG.edT?`<form id="pg-tf">${(PG.tf||C.items).map(t=>`<div class="pgt"><label class="f">Nombre<input name="n_${esc(t.id)}" required maxlength="40" value="${esc(t.n)}"></label><label class="f">Meses<input name="m_${esc(t.id)}" type="number" inputmode="numeric" min="1" max="36" required value="${t.months}"></label><label class="f">Precio (€)<input name="p_${esc(t.id)}" inputmode="decimal" value="${esc(String(t.price??'').replace('.',','))}"></label><button class="btn d" type="button" data-pg="delt" data-id="${esc(t.id)}">Quitar esta tarifa</button></div>`).join('')}<div class="row" style="margin-bottom:12px"><button class="btn s" type="button" data-pg="addt">Añadir otra tarifa</button></div>
  <label class="f">Avisar con antelación (días)<input name="ahead" type="number" inputmode="numeric" min="0" max="60" required value="${C.ahead??7}"></label><div class="row" style="margin-top:12px"><button class="btn" type="submit">Guardar tarifas</button><button class="btn s" type="button" data-pg="cancel">Cancelar</button></div></form>`
  :C.items.map(t=>`<p class="pgl"><b>${esc(t.n)}</b><span>cada ${t.months===1?'mes':t.months+' meses'} · ${t.price!=null?eur(t.price):'sin precio'}</span></p>`).join('')}</div>`}
 /* resumen del pago dentro de la ficha del cliente */
 function pgFicha(){const el=$('#fi-pay');if(!el||!chCoach())return;const r=pgRows().find(x=>x.id===fiId);if(!r){el.innerHTML='';return}const t=r.c&&pgTar(r.c.tar),p=r.c?pgPrice(r.c):null,col={late:LVC.r,soon:LVC.y,ok:'var(--up)',none:'var(--mut)'}[r.st];
  el.innerHTML=`<div class="fsigs"><button class="fsig fwho" data-fpay="${esc(r.id)}"><span class="fdot" style="background:${col}"></span><div><b>Pago</b><small>${r.st==='none'?'Sin tarifa. Toca para ponerla':`${esc(t?t.n:'Tarifa')}${p!=null?' · '+eur(p):''} · <span style="color:${col};font-weight:700">${pgWhen(r.days)}</span>`}</small></div></button></div>`;
  el.querySelector('button').onclick=()=>{const id=r.id;fiClose();show('pagos');if(tab!=='pagos')return;if(r.st==='none'){PG.ed=id;renderPagos()}const c=$('#v-pagos [data-id="'+id+'"]');if(c)c.closest('.pgr').scrollIntoView({block:'center'})}}
+/* lo que hay escrito ahora mismo en el formulario de tarifas (precio sin convertir) */
+function pgTf(){const f=$('#pg-tf').elements;return PG.tf.map(t=>({id:t.id,n:f['n_'+t.id].value.trim(),months:f['m_'+t.id].value,price:f['p_'+t.id].value.trim()}))}
 /* precio vacío = null; texto que no es un número = NaN */
 function pgNum(v){v=String(v||'').replace(/[€\s]/g,'');if(!v)return null;if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(v))v=v.replace(/\./g,'');v=v.replace(',','.');return/^\d+(\.\d+)?$/.test(v)?+v:NaN}
 async function pgReminded(id){const c=PG.docs[id];if(!c||!c.due)return;await pgSave(id,{...c,rem:{d:today(),due:c.due}});if(tab==='pagos'&&!PG.ed&&!PG.edT)renderPagos()}
@@ -1820,7 +1824,9 @@ async function pgRemind(r){const m=pgMsg(r);
 $('#pagpill').addEventListener('click',()=>{show('pagos');scrollTo({top:0,behavior:'smooth'})});
 $('#v-pagos').addEventListener('click',ev=>{const b=ev.target.closest('[data-pg]');if(!b)return;const k=b.dataset.pg,id=b.dataset.id,r=id&&pgRows().find(x=>x.id===id);
  if(k==='cancel'){PG.ed=null;PG.edT=false;renderPagos()}
- else if(k==='tar'){PG.ed=null;PG.edT=true;renderPagos()}
+ else if(k==='tar'){PG.ed=null;PG.edT=true;PG.tf=clone(pgCfg().items);renderPagos()}
+ else if(k==='addt'){PG.tf=pgTf();PG.tf.push({id:newId('t'),n:'',months:1,price:null});renderPagos();const l=[...document.querySelectorAll('#pg-tf .pgt')].pop();l.querySelector('input').focus()}
+ else if(k==='delt'){const u=pgRows().filter(x=>x.c&&x.c.tar===id);if(u.length){toast('La usa '+u[0].n+(u.length>1?' y '+(u.length-1)+' más':'')+': cámbiale antes la tarifa');return}const l=pgTf().filter(t=>t.id!==id);if(!l.length){toast('Tiene que quedar al menos una tarifa');return}PG.tf=l;renderPagos()}
  else if(k==='new'){PG.edT=false;PG.ed=newId('m');renderPagos();const i=$('#v-pagos .pgf input');i&&i.focus()}
  else if(!r)return;
  else if(k==='edit'){PG.edT=false;PG.ed=id;renderPagos()}
@@ -1830,11 +1836,11 @@ $('#v-pagos').addEventListener('click',ev=>{const b=ev.target.closest('[data-pg]
   ask(`¿${r.n} ha pagado${p!=null?' '+eur(p):''}?\n\nSu próximo pago pasará al ${fmtL(nx)}.`,async()=>{const n={...c,due:nx,hist:[...(c.hist||[]),{d:today(),due:c.due,amt:p,tar:t.n}]};delete n.rem;await pgSave(id,n);renderPagos();toast('Pago apuntado')},'Sí, ha pagado','Cancelar','btn')}
  else if(k==='undo'){const h=(r.c.hist||[]).slice(),l=h.pop();if(l)ask(`¿Deshacer el pago del ${fmtL(l.d)}? El próximo pago vuelve al ${fmtL(l.due)}.`,async()=>{await pgSave(id,{...r.c,due:l.due,day:Math.max(pd(l.due).getDate(),r.c.day||0),hist:h});renderPagos()},'Deshacer')}});
 $('#v-pagos').addEventListener('submit',async ev=>{ev.preventDefault();const f=ev.target,g=k=>(f.elements[k]?f.elements[k].value:'').trim();
- if(f.id==='pg-tf'){const items=pgCfg().items.map(t=>({id:t.id,n:g('n_'+t.id),months:Math.round(+g('m_'+t.id)),price:pgNum(g('p_'+t.id))}));if(items.some(t=>Number.isNaN(t.price))){toast('Revisa los precios: solo números, por ejemplo 150 o 149,90');return}
-  PG.edT=false;await pgSave('tarifas',{items,ahead:Math.round(+g('ahead'))});renderPagos();toast('Tarifas guardadas');return}
+ if(f.id==='pg-tf'){const items=pgTf().map(t=>({...t,months:Math.round(+t.months),price:pgNum(t.price)}));if(items.some(t=>Number.isNaN(t.price))){toast('Revisa los precios: solo números, por ejemplo 150 o 149,90');return}
+  PG.edT=false;await pgSave('tarifas',{v:2,items,ahead:Math.round(+g('ahead'))});renderPagos();toast('Tarifas guardadas');return}
  const id=f.dataset.pgf;if(!id)return;const price=pgNum(g('price'));if(Number.isNaN(price)){toast('Revisa el precio: solo números, por ejemplo 150 o 149,90');return}
  const old=PG.docs[id]||{},a=athletes.find(x=>x.id===id),dt=g('due');const n={...old,n:a?(a.name||a.email):g('n'),tar:g('tar'),price,due:dt,day:old.due===dt&&old.day?old.day:pd(dt).getDate(),hist:old.hist||[]};if(f.elements.auto)n.auto=f.elements.auto.checked;
- PG.ed=null;await pgSave(id,n);renderPagos();toast('Guardado')});
+ PG.ed=null;if(!((PG.docs.tarifas||{}).items||[]).some(t=>t.id===n.tar))await pgSave('tarifas',{...clone(pgCfg()),v:2});await pgSave(id,n);renderPagos();toast('Guardado')});
 /* ---------- cuestionario inicial del cliente y lista de clientes del coach ----------
    docs col 'intake': id 'main' = respuestas del cliente {st:'draft'|'sent',step,a:{},ph:{},poses:[],adj:[],m:{},consent,sentAt};
    id 'coach' = estado que pone el coach {asked,ready}. */
