@@ -1,6 +1,6 @@
 // Supabase Edge Function "chat-push": manda un aviso al móvil cuando llega un mensaje del chat.
 // La app la llama justo después de enviar un mensaje. Solo avisa de mensajes reales y recientes,
-// y solo si quien llama es quien escribió el mensaje.
+// y solo si quien llama es quien escribió el mensaje (o si es un aviso automático de pago aún sin avisar).
 import { buildPushHTTPRequest } from "npm:@pushforge/builder@2.0.5";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -24,11 +24,15 @@ Deno.serve(async (req) => {
 
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
-  const { data: u } = await sb.auth.getUser(token);
-  if (!u?.user) return out({ error: "no autorizado" }, 401);
+  // Aviso automático de pago: lo escribió la base de datos (está en pay_log). Se avisa una sola vez.
+  const { data: auto } = await sb.from("pay_log").update({ pushed_at: new Date().toISOString() })
+    .eq("message_id", id).is("pushed_at", null).select("athlete_id");
+  const pago = !!auto?.length;
+  const { data: u } = pago ? { data: null } : await sb.auth.getUser(token);
+  if (!pago && !u?.user) return out({ error: "no autorizado" }, 401);
 
   const { data: m } = await sb.from("messages").select("*").eq("id", id).maybeSingle();
-  if (!m || m.sender_id !== u.user.id || Date.now() - Date.parse(m.created_at) > 120000) return out({ sent: 0 });
+  if (!m || (!pago && (m.sender_id !== u!.user!.id || Date.now() - Date.parse(m.created_at) > 120000))) return out({ sent: 0 });
 
   const { data: profs } = await sb.from("profiles").select("id,role");
   const coaches = (profs ?? []).filter((p) => p.role === "coach").map((p) => p.id);

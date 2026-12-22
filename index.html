@@ -1582,7 +1582,7 @@ async function start2(user){
  const last=localStorage.getItem(LS+'_who');await switchTo(profile.role==='coach'&&last&&athletes.some(a=>a.id===last)&&!location.search.includes('reloj')?last:user.id);
  await watchImport();
  setTimeout(fatAlert,1200);setTimeout(chkAlert,1500);pgLoad().then(()=>setTimeout(pgAlert,1800));
- chSeenLoad();chLoad().then(()=>{chSub();const q=new URLSearchParams(location.search);if(q.has('chat')){window.history.replaceState(null,'',location.pathname);if(CH.ok)chOpenTo(q.get('chat'))}if(chPushState()==='on')chPushOn(true)});
+ chSeenLoad();chLoad().then(()=>{chSub();const q=new URLSearchParams(location.search);if(q.has('chat')){window.history.replaceState(null,'',location.pathname);if(CH.ok)chOpenTo(q.get('chat'))}setTimeout(pgClient,1700);if(chPushState()==='on')chPushOn(true)});
 }
 /* pantalla de acceso */
 let authMode='in';
@@ -1705,7 +1705,7 @@ addEventListener('scroll',chFabPos,{passive:true});addEventListener('resize',chF
    Se guardan en los docs del propio coach (col "pagos"), que los atletas no pueden leer.
    pagos/tarifas: {items:[{id,n,months,price}],ahead} · pagos/<id de atleta o m…>: {n,tar,price,due,day,hist:[{d,due,amt,tar}],rem} */
 const PG_DEF={items:[{id:'t3',n:'Trimestral',months:3,price:null},{id:'t6',n:'Semestral',months:6,price:null},{id:'t12',n:'Anual',months:12,price:null}],ahead:7};
-let PG={docs:{},ed:null,edT:false,rem:null};
+let PG={docs:{},ed:null,edT:false,rem:null,log:null};
 const pgKey=()=>LS+'_pagos_'+me.id;
 const pgCfg=()=>PG.docs.tarifas||PG_DEF;
 const pgTar=id=>pgCfg().items.find(t=>t.id===id);
@@ -1720,7 +1720,12 @@ async function pgLoad(){if(!sb||!chCoach())return;
  try{const{data,error}=await sb.from('docs').select('id,data').eq('user_id',me.id).eq('col','pagos');if(!error){const n={};for(const r of data)n[r.id]=r.data;
   for(const o of qGet())if(o.u===me.id&&o.c==='pagos'){if(o.op==='del')delete n[o.i];else n[o.i]=o.d}
   PG.docs=n;pgCache()}}catch(e){}
+ try{const{data,error}=await sb.from('pay_log').select('athlete_id,due,kind,sent_at');if(!error)PG.log=data;else if(error.code==='42P01'||error.code==='PGRST205')PG.log=null}catch(e){}
  pgPill();if(tab==='pagos'&&!PG.ed&&!PG.edT)renderPagos()}
+/* el cliente: si tiene un aviso automático de pago sin leer, se lo enseña al abrir */
+async function pgClient(){if(!sb||!me||chCoach()||!CH.ok)return;try{const{data,error}=await sb.from('pay_log').select('message_id').eq('athlete_id',me.id);if(error)return;
+ const ids=data.map(x=>x.message_id),m=CH.msgs.filter(x=>ids.includes(x.id)&&!x.read_at).pop();if(!m||CH.open||typing()||$('#dlg').style.display==='flex')return;
+ ask('💶 Mensaje de tu coach\n\n'+m.body,()=>chOpenTo(me.id),'Abrir el chat','Luego','btn')}catch(e){}}
 async function pgSave(id,d){PG.docs[id]=d;pgCache();pgPill();return op({op:'put',u:me.id,c:'pagos',i:id,d})}
 async function pgDel(id){delete PG.docs[id];pgCache();pgPill();return op({op:'del',u:me.id,c:'pagos',i:id})}
 function pgRows(){const t=today(),ah=pgCfg().ahead??7,ids=new Set(athletes.filter(a=>a.id!==me.id).map(a=>a.id));for(const k in PG.docs)if(k!=='tarifas')ids.add(k);
@@ -1740,6 +1745,7 @@ function pgForm(id){const c=PG.docs[id]||{},man=!athletes.some(a=>a.id===id);con
  <label class="f">Tarifa<select name="tar">${T.map(t=>`<option value="${esc(t.id)}"${t.id===c.tar?' selected':''}>${esc(t.n)}${t.price!=null?' · '+eur(t.price):''}</option>`).join('')}</select></label>
  <label class="f">Próximo pago<input type="date" name="due" required value="${esc(c.due||'')}"></label>
  <label class="f">Precio especial (€)<input name="price" inputmode="decimal" placeholder="Solo si es distinto al de la tarifa" value="${c.price!=null?esc(String(c.price).replace('.',',')):''}"></label>
+ ${man?'':`<label class="hyp-t" style="margin:0"><input type="checkbox" name="auto"${c.auto===false?'':' checked'}> Avisarle automáticamente</label>`}
  <div class="row"><button class="btn" type="submit">Guardar</button><button class="btn s" type="button" data-pg="cancel">Cancelar</button>${PG.docs[id]?`<button class="btn d" type="button" data-pg="del" data-id="${esc(id)}">Quitar</button>`:''}</div></form>`}
 function renderPagos(){const el=$('#v-pagos');if(!me||!chCoach()){el.innerHTML='';return}
  const R=pgRows(),C=pgCfg(),yr=today().slice(0,4);let got=0,np=0;for(const r of R)for(const h of (r.c&&r.c.hist)||[])if(h.d.slice(0,4)===yr){got+=h.amt||0;np++}
@@ -1748,16 +1754,16 @@ function renderPagos(){const el=$('#v-pagos');if(!me||!chCoach()){el.innerHTML='
  const card=r=>{const c=r.c;if(PG.ed===r.id)return`<div class="fsig pgr"><div><b>${esc(r.n)}</b>${pgForm(r.id)}</div></div>`;
   if(r.st==='none')return`<div class="fsig pgr"><span class="fdot" style="background:${col.none}"></span><div><b>${esc(r.n)}</b><small>Sin tarifa</small><div class="row"><button class="btn s" data-pg="edit" data-id="${esc(r.id)}">Poner tarifa</button></div></div></div>`;
   const t=pgTar(c.tar),p=pgPrice(c),h=c.hist||[],act=r.st!=='ok';
-  return`<div class="fsig pgr"><span class="fdot" style="background:${col[r.st]}"></span><div><b>${esc(r.n)}</b><small>${esc(t?t.n:'Tarifa')}${p!=null?' · '+eur(p):''}</small><small><span style="color:${col[r.st]};font-weight:700">${pgWhen(r.days)}</span> · ${fmtL(c.due)}</small>${c.rem&&c.rem.due===c.due?`<small>Recordatorio enviado el ${fmtD(c.rem.d)}</small>`:''}
+  return`<div class="fsig pgr"><span class="fdot" style="background:${col[r.st]}"></span><div><b>${esc(r.n)}</b><small>${esc(t?t.n:'Tarifa')}${p!=null?' · '+eur(p):''}</small><small><span style="color:${col[r.st]};font-weight:700">${pgWhen(r.days)}</span> · ${fmtL(c.due)}</small>${c.rem&&c.rem.due===c.due?`<small>Recordatorio enviado el ${fmtD(c.rem.d)}</small>`:''}${(PG.log||[]).filter(l=>l.athlete_id===r.id&&l.due===c.due).map(l=>`<small>✓ Aviso automático enviado el ${fmtD(ds(new Date(l.sent_at)))}</small>`).join('')}${r.acc&&c.auto===false?'<small>Sin aviso automático</small>':''}
   <div class="row"><button class="btn${act?'':' s'}" data-pg="paid" data-id="${esc(r.id)}">Ya ha pagado</button>${act?`<button class="btn s" data-pg="rem" data-id="${esc(r.id)}">Recordárselo</button>`:''}<button class="btn s" data-pg="edit" data-id="${esc(r.id)}">Editar</button></div>
   ${h.length?`<details class="nt"><summary>Pagos anteriores (${h.length})</summary>${h.slice().reverse().map(x=>`<p>${fmtL(x.d)}${x.tar?' · '+esc(x.tar):''}${x.amt!=null?' · '+eur(x.amt):''}</p>`).join('')}<button class="btn s" data-pg="undo" data-id="${esc(r.id)}">Deshacer el último</button></details>`:''}</div></div>`};
- el.innerHTML=`<div class="card"><h2>Pagos de tus clientes</h2><p class="sub">Solo lo ves tú. Te aviso ${C.ahead?`${C.ahead} ${C.ahead===1?'día':'días'} antes`:'el mismo día'}, al abrir la app.</p>
+ el.innerHTML=`<div class="card"><h2>Pagos de tus clientes</h2><p class="sub">Esta pantalla solo la ves tú. ${PG.log?`A tu cliente le llega un mensaje automático en el chat ${C.ahead?`${C.ahead} ${C.ahead===1?'día':'días'} antes y `:''}el mismo día del pago.`:'Los avisos automáticos al cliente aún no están activados en Supabase.'}</p>
  <div class="pgk"><div><b>${eur(dueT)}</b><span>Por cobrar ahora (${due.length})</span></div><div><b>${eur(got)}</b><span>Cobrado en ${yr} (${np})</span></div></div>
  <div class="fsigs">${R.map(card).join('')||'<p class="sub">Aún no tienes clientes en la app.</p>'}${PG.ed&&!R.some(r=>r.id===PG.ed)?`<div class="fsig pgr"><div><b>Cliente sin cuenta</b>${pgForm(PG.ed)}</div></div>`:''}</div>
  ${PG.ed?'':'<div class="row" style="margin-top:12px"><button class="btn s" data-pg="new">Añadir cliente sin cuenta</button></div>'}</div>
  <div class="card"><div class="exh"><h2>Tus tarifas</h2>${PG.edT?'':'<button class="btn s" data-pg="tar">Editar</button>'}</div>
  ${PG.edT?`<form id="pg-tf">${C.items.map(t=>`<div class="pgt"><label class="f">Nombre<input name="n_${esc(t.id)}" required maxlength="40" value="${esc(t.n)}"></label><label class="f">Meses<input name="m_${esc(t.id)}" type="number" inputmode="numeric" min="1" max="36" required value="${t.months}"></label><label class="f">Precio (€)<input name="p_${esc(t.id)}" inputmode="decimal" value="${t.price!=null?esc(String(t.price).replace('.',',')):''}"></label></div>`).join('')}
- <label class="f">Avisarme con antelación (días)<input name="ahead" type="number" inputmode="numeric" min="0" max="60" required value="${C.ahead??7}"></label><div class="row" style="margin-top:12px"><button class="btn" type="submit">Guardar tarifas</button><button class="btn s" type="button" data-pg="cancel">Cancelar</button></div></form>`
+ <label class="f">Avisar con antelación (días)<input name="ahead" type="number" inputmode="numeric" min="0" max="60" required value="${C.ahead??7}"></label><div class="row" style="margin-top:12px"><button class="btn" type="submit">Guardar tarifas</button><button class="btn s" type="button" data-pg="cancel">Cancelar</button></div></form>`
  :C.items.map(t=>`<p class="pgl"><b>${esc(t.n)}</b><span>cada ${t.months===1?'mes':t.months+' meses'} · ${t.price!=null?eur(t.price):'sin precio'}</span></p>`).join('')}</div>`}
 /* precio vacío = null; texto que no es un número = NaN */
 function pgNum(v){v=String(v||'').replace(/[€\s]/g,'');if(!v)return null;if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(v))v=v.replace(/\./g,'');v=v.replace(',','.');return/^\d+(\.\d+)?$/.test(v)?+v:NaN}
@@ -1782,7 +1788,7 @@ $('#v-pagos').addEventListener('submit',async ev=>{ev.preventDefault();const f=e
  if(f.id==='pg-tf'){const items=pgCfg().items.map(t=>({id:t.id,n:g('n_'+t.id),months:Math.round(+g('m_'+t.id)),price:pgNum(g('p_'+t.id))}));if(items.some(t=>Number.isNaN(t.price))){toast('Revisa los precios: solo números, por ejemplo 150 o 149,90');return}
   PG.edT=false;await pgSave('tarifas',{items,ahead:Math.round(+g('ahead'))});renderPagos();toast('Tarifas guardadas');return}
  const id=f.dataset.pgf;if(!id)return;const price=pgNum(g('price'));if(Number.isNaN(price)){toast('Revisa el precio: solo números, por ejemplo 150 o 149,90');return}
- const old=PG.docs[id]||{},a=athletes.find(x=>x.id===id),dt=g('due');const n={...old,n:a?(a.name||a.email):g('n'),tar:g('tar'),price,due:dt,day:old.due===dt&&old.day?old.day:pd(dt).getDate(),hist:old.hist||[]};
+ const old=PG.docs[id]||{},a=athletes.find(x=>x.id===id),dt=g('due');const n={...old,n:a?(a.name||a.email):g('n'),tar:g('tar'),price,due:dt,day:old.due===dt&&old.day?old.day:pd(dt).getDate(),hist:old.hist||[]};if(f.elements.auto)n.auto=f.elements.auto.checked;
  PG.ed=null;await pgSave(id,n);renderPagos();toast('Guardado')});
 
 /* arranque */
