@@ -33,3 +33,13 @@ Pestaña «Pagos», solo para el coach: tarifa y próximo pago de cada cliente, 
 Se guarda en los datos del propio coach (`docs`, col `pagos`), así que los atletas no pueden leerlo. 
 Avisos automáticos al cliente: pega `pagos.sql` en Supabase > SQL Editor y pulsa Run, y vuelve a desplegar `chat-push` con el código actualizado para que también suene el móvil.
 Cada mañana la base de datos escribe al cliente por el chat unos días antes del pago y el mismo día.
+
+## Hoy, plantillas, hábitos y lista de la compra
+- «Hoy» (solo coach): resumen de cada cliente con entrenos, fatiga, revisión semanal, pagos, plan y mensajes. Es lo primero que ve el coach al abrir la app.
+- «Mis plantillas» (Plan, solo coach): entrenos y dietas que se ponen a uno o varios clientes. Se guardan en `docs` del coach (col `plantillas`), que los clientes no pueden leer.
+- Hábitos y rachas (Dieta y salud): la lista va en `config/main` (`hab`) y lo marcado cada día en `days/<fecha>` (`hab`).
+- Lista de la compra (Dieta y salud > Comidas): suma los alimentos de la dieta en vigor.
+
+## Mensajes programados, fotos y audios en el chat
+Pega `mejoras.sql` en Supabase > SQL Editor y pulsa Run, y vuelve a desplegar `chat-push` con el código actualizado para que los mensajes programados suenen en el móvil.
+Hasta entonces se puede escribir a varios clientes, pero no programar ni enviar fotos o audios: esos botones no aparecen.
