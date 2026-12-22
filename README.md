@@ -33,3 +33,9 @@ Pestaña «Pagos», solo para el coach: tarifa y próximo pago de cada cliente, 
 Se guarda en los datos del propio coach (`docs`, col `pagos`), así que los atletas no pueden leerlo. 
 Avisos automáticos al cliente: pega `pagos.sql` en Supabase > SQL Editor y pulsa Run, y vuelve a desplegar `chat-push` con el código actualizado para que también suene el móvil.
 Cada mañana la base de datos escribe al cliente por el chat unos días antes del pago y el mismo día.
+
+## Lifestyle (recetas con IA)
+Pestaña «Lifestyle»: recetas con los alimentos y cantidades de la dieta pautada. La IA solo elige entre las opciones de cada alimento; los gramos los pone la app. Abierta a todos, con el aviso de que quien compite solo la usa en off-season y en contadas ocasiones.
+Para que las recetas salgan dentro de la app: 1) pega `recetas.sql` en Supabase > SQL Editor y pulsa Run; 2) en Edge Functions > Secrets añade `ANTHROPIC_API_KEY` (la clave nunca va en este repositorio, que es público); 3) crea la función `recetas` con el código de `supabase/functions/recetas/index.ts` y desactiva «Verify JWT» (la función comprueba la sesión por su cuenta).
+Topes: 3 usos por persona y día y 200 al mes entre todos (arriba del código de la función). El modelo se cambia con el secreto `RECETAS_MODELO`. Sin activar, solo la ve el coach, con un botón gratis que copia la comida y las instrucciones para pegarlas en cualquier IA. Al activarla les aparece a los clientes.
+A la IA se le mandan los alimentos de esa comida, las alergias, los gustos y la petición, sin nombre ni otros datos, y solo si la persona ha dado permiso.
