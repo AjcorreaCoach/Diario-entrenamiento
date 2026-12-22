@@ -21,3 +21,8 @@ Para activarlo, pega `chat.sql` en Supabase > SQL Editor y pulsa Run (una vez). 
 Avisos en el móvil: en Supabase > Edge Functions crea la función `chat-push` con el código de `supabase/functions/chat-push/index.ts`
 y la clave privada VAPID (en el secreto `VAPID_PRIVATE_JWK`, o pegada en el código solo en Supabase). Luego cada usuario pulsa «Activar avisos» en el chat.
 En iPhone los avisos solo funcionan con la app añadida a la pantalla de inicio (iOS 16.4 o posterior).
+
+## Clientes y cuestionario inicial
+Pestaña «Clientes» (solo coach): invita con un enlace (`?alta=1`), muestra quién ha rellenado el cuestionario y abre su ficha.
+Las preguntas están en la constante `INK` de `index.html`. Se guarda en `docs` (col `intake`) y las fotos en el bucket `progreso`: no hace falta SQL nuevo.
+Las cuentas creadas desde `INK_FROM` ven el cuestionario al entrar; a las anteriores se lo pide el coach desde su ficha.
