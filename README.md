@@ -24,6 +24,7 @@ En iPhone los avisos solo funcionan con la app añadida a la pantalla de inicio 
 
 ## Clientes y cuestionario inicial
 Pestaña «Clientes» (solo coach): invita con un enlace (`?alta=1`), muestra quién ha rellenado el cuestionario y abre su ficha.
+Para quien ya era cliente hay otro enlace (`?alta=cliente`): crea su cuenta y entra sin cuestionario. También se le puede quitar o pedir desde su ficha.
 Las preguntas están en la constante `INK` de `index.html`. Se guarda en `docs` (col `intake`) y las fotos en el bucket `progreso`: no hace falta SQL nuevo.
 Las cuentas creadas desde `INK_FROM` ven el cuestionario al entrar; a las anteriores se lo pide el coach desde su ficha.
 
