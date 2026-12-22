@@ -2065,13 +2065,29 @@ async function inkStart(){$('#nav-cl').hidden=!isCoach();if(isCoach()){await loa
 /* ---------- biblioteca de ejercicios (vídeos de YouTube) ----------
    docs del coach, col 'biblio': {n,m,v:id de YouTube,vt:vertical,how,al:[otros nombres]}. Los clientes solo la leen (biblioteca.sql).
    La rutina se une a la biblioteca por el nombre del ejercicio, no por su id. */
+/* Lista base para empezar: "nombre=otros nombres;…", separados por |. El coach la recorta y la amplía desde la app. */
+const BCAT=Object.entries({
+Pecho:'Press banca con barra=Press banca;Press plano con barra|Press inclinado con barra|Press declinado con barra|Press plano con mancuernas=Press banca con mancuernas|Press inclinado con mancuernas=Press inclinado mancuernas|Press plano en multipower|Press inclinado en multipower=Press multipower 15º|Press plano en máquina=Press plano en máquina Atlantis;Press de pecho en máquina|Press inclinado en máquina|Press declinado en máquina|Aperturas con mancuernas|Aperturas en máquina=Pec dek;Pec deck;Contractora|Aperturas en polea=Aperturas en cable;Aperturas en cable sentado en banco;Cruces en polea|Cruces en polea de abajo arriba=Aperturas en polea baja|Flexiones|Fondos para pecho=Fondos en paralelas para pecho',
+Espalda:'Dominadas|Dominadas asistidas=Dominadas en máquina asistida|Jalón al pecho agarre prono=Jalón al pecho;Jalón en cable agarre prono|Jalón al pecho agarre neutro=Jalón en cable agarre neutro|Jalón al pecho agarre supino|Jalón unilateral en polea=Jalón diagonal en cable unilateral|Remo con barra|Remo con mancuerna=Remo unilateral con mancuerna|Remo T=Remo en T;Remo en punta|Remo en polea baja=Remo gironda;Remo sentado en polea|Remo en máquina=Remo sentado en máquina|Remo en máquina unilateral=Remo sentado en máquina unilateral|Remo alto en máquina=Remo alto unilateral Hammer|Remo con apoyo en el pecho=Remo en banco inclinado con mancuernas|Pullover en polea=Pull over en polea|Peso muerto convencional=Peso muerto|Rack pull|Extensiones lumbares=Hiperextensiones|Encogimientos con mancuernas|Encogimientos con barra',
+Hombro:'Press militar con barra=Press militar|Press de hombro con mancuernas=Press militar con mancuernas|Press de hombro en máquina=Press de hombro Gymleco|Press de hombro en multipower=Press militar en multipower|Press Arnold|Elevaciones laterales con mancuernas=Elevaciones laterales|Elevaciones laterales en polea=Elevaciones laterales en cable;Elevaciones laterales en cable unilateral|Elevaciones laterales en máquina|Elevaciones frontales|Pájaros con mancuernas=Elevaciones posteriores con mancuernas|Pájaros en polea=Deltoides posterior en polea|Pájaros en máquina=Pec dek reversa;Pec deck reverso;Contractora inversa|Face pull|Remo al mentón',
+Bíceps:'Curl con barra|Curl con barra Z|Curl alterno con mancuernas=Curl con mancuernas|Curl inclinado con mancuernas=Curl en banco inclinado|Curl martillo=Curl martillo con mancuernas|Curl martillo en polea con cuerda=Curl martillo en polea|Curl concentrado|Curl predicador con barra=Curl predicador;Curl en banco Scott|Curl predicador en máquina=Curl predicador unilateral en máquina|Curl en polea baja=Curl en polea;Curl en cable sentado|Curl bayesian en polea=Curl bayesian en poleas;Curl bayesian',
+Tríceps:'Extensión de tríceps en polea con cuerda=Extensión de tríceps en polea|Extensión de tríceps en polea con barra=Extensiones de tríceps en cable con barra|Extensión de tríceps unilateral en polea=Extensiones tríceps unilateral en cable|Extensión de tríceps por encima de la cabeza en polea=Extensión de tríceps tras nuca en polea|Extensión de tríceps tras nuca con mancuerna|Press francés|Extensión de tríceps en máquina=Extensiones de tríceps máquina|Press banca agarre cerrado=Press cerrado|Fondos en paralelas=Fondos|Fondos en máquina|Patada de tríceps',
+Cuádriceps:'Sentadilla con barra=Sentadilla;Sentadilla trasera|Sentadilla frontal|Sentadilla en multipower|Sentadilla goblet|Sentadilla hack=Hack squat|Sentadilla pendular=Pendulum squat|Sentadilla en belt squat=Belt squat|Prensa inclinada=Prensa;Prensa inclinada 45º|Prensa horizontal|Sentadilla búlgara|Zancadas caminando=Zancadas|Zancada atrás|Subida al cajón=Step up|Extensión de cuádriceps=Extensiones de cuádriceps|Extensión de cuádriceps unilateral|Sentadilla sissy',
+Femoral:'Peso muerto rumano con barra=Peso muerto rumano;RDL barra|Peso muerto rumano con mancuernas=RDL mancuernas|Peso muerto rumano en belt squat=RDL belt squat|Peso muerto rumano a una pierna|Curl femoral tumbado=Femoral tumbado;Curl femoral|Curl femoral tumbado unilateral=Femoral tumbado unilateral|Curl femoral sentado=Femoral sentado|Curl femoral de pie=Femoral de pie unilateral|Buenos días|Curl nórdico',
+Glúteo:'Hip thrust con barra=Hip thrust|Hip thrust en máquina|Puente de glúteo|Prensa para glúteo=Hip press Gymleco;Hip press|Patada de glúteo en polea|Patada de glúteo en máquina|Abducción de cadera en máquina=Abductor en máquina;Abductores|Abducción de cadera en polea|Peso muerto sumo|Sentadilla sumo|Hiperextensiones para glúteo',
+Aductores:'Aductor en máquina=Aductores en máquina;Aductores|Aductor en polea',
+Gemelo:'Gemelo de pie en máquina=Gemelo de pie|Gemelo sentado=Sóleo en máquina|Gemelo en prensa|Gemelo en multipower|Gemelo a una pierna con mancuerna',
+Abdomen:'Crunch en suelo=Crunch abdominal;Crunch|Crunch en polea|Crunch en máquina|Elevación de piernas colgado|Elevación de piernas tumbado|Plancha=Plancha abdominal|Plancha lateral|Rueda abdominal|Giros rusos=Russian twist|Pallof press',
+Otro:'Curl de muñeca|Extensión de muñeca|Curl inverso con barra=Curl inverso|Paseo del granjero'}).flatMap(([m,t])=>t.split('|').map(x=>{const[n,a]=x.split('=');return{n,m,al:a?a.split(';'):[]}}));
 let BIB={},BUSE=[],BE=null,bibF='todos',bibM='',bibQ='',bibSql=true,bibSqlTxt='';
 const BSTOP=/^(de|del|la|el|los|las|en|con|a|al|para|y|o)$/;
 const bibKey=n=>[...new Set(nrm(n).replace(/[^a-z0-9]+/g,' ').trim().split(' ').filter(w=>w&&!BSTOP.test(w)).map(w=>w.length>3?w.replace(/(es|s)$/,''):w))].sort().join(' ');
 const bibLs=()=>LS+'_biblio_'+me.id;
 const bibAll=()=>Object.entries(BIB).map(([id,b])=>({...b,id}));
 let bibIx=null;
-function bibFind(n){if(!bibIx){bibIx={};for(const b of bibAll())for(const x of b.al||[])bibIx[bibKey(x)]=b;for(const b of bibAll())bibIx[bibKey(b.n)]=b}return bibIx[bibKey(n)]||null}
+const bibIdx=l=>{const x={};for(const b of l)for(const n of b.al||[])x[bibKey(n)]=b;for(const b of l)x[bibKey(b.n)]=b;return x};
+let bibCat=null;const bibBase=n=>(bibCat||(bibCat=bibIdx(BCAT)))[bibKey(n)]||null;
+function bibFind(n){return(bibIx||(bibIx=bibIdx(bibAll())))[bibKey(n)]||null}
 function ytId(t){const m=String(t||'').match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:shorts\/|embed\/|live\/|video\/|watch\?(?:[^\s#]*&)?v=))([\w-]{11})(?![\w-])/i);return m?{v:m[1],vt:/\/shorts\//i.test(m[0])}:null}
 const ytUrl=b=>'https://'+(b.vt?'youtube.com/shorts/':'youtu.be/')+b.v;
 const bibBtn=e=>{const b=bibFind(e.n);return b&&(b.v||b.how)?`<button class="bv" data-bv="${esc(b.id)}" data-nt="${esc(e.nt||'')}">${b.v?'▶ Ver cómo se hace':'Cómo se hace'}</button>`:''};
@@ -2086,15 +2102,16 @@ async function bibLoad(){if(!sb||!me)return;
  for(const o of [...q0,...qLog.slice(s0),...qGet()])if(o.c==='biblio'&&o.u===me.id){if(o.op==='del')delete n[o.i];else n[o.i]=o.d}
  BIB=n;try{localStorage.setItem(bibLs(),JSON.stringify(BIB))}catch(e){}
  if(isCoach())await bibUsed();bibShow()}
-/* ejercicios que ya usa el coach en su plan y en los de sus clientes */
+/* nombres que ya aparecen en los planes: los de los clientes (cl) entran en la lista; los del coach solo se proponen como otro nombre */
 async function bibUsed(){
  const{data}=await sb.from('docs').select('user_id,data').eq('col','config').eq('id','main');
  const m={},rows=data||[];if(uid===me.id&&S.cfg&&!rows.some(r=>r.user_id===me.id))rows.push({user_id:me.id,data:S.cfg});for(const r of rows.sort((a,b)=>(b.user_id===me.id)-(a.user_id===me.id)))for(const b of (r.data&&r.data.blocks)||[])for(const d of b.days||[])for(const e of d.ex||[]){
-  const n=(e.n||'').trim(),k=bibKey(n);if(!k||/^(nuevo )?ejercicio$/i.test(n))continue;const o=m[k]||(m[k]={n,m:MUS.includes(e.m)?e.m:'Otro',nt:''});if(r.user_id===me.id&&e.nt)o.nt=e.nt}
+  const n=(e.n||'').trim(),k=bibKey(n);if(!k||/^(nuevo )?ejercicio$/i.test(n))continue;const o=m[k]||(m[k]={n,m:MUS.includes(e.m)?e.m:'Otro'});if(r.user_id!==me.id)o.cl=1}
  BUSE=Object.values(m);
  const{error}=await sb.rpc('biblio_ok');bibSql=!(error&&/PGRST202|42883/.test(error.code||''));
  if(!bibSql&&!bibSqlTxt)try{const r=await fetch('biblioteca.sql');if(r.ok)bibSqlTxt=await r.text()}catch(e){}}
-const bibList=()=>{const l=bibAll();if(isCoach())for(const u of BUSE)if(!bibFind(u.n))l.push({...u,how:u.nt,id:'',nu:1});
+/* lista del coach = lo guardado + la lista base + lo que tengan sus clientes y no esté en ninguna de las dos. Lo quitado (hid) no vuelve a salir. */
+const bibList=()=>{const l=bibAll().filter(b=>!b.hid);if(isCoach())for(const u of [...BCAT,...BUSE.filter(u=>u.cl&&!bibBase(u.n))])if(!bibFind(u.n))l.push({...u,id:''});
  return l.filter(b=>isCoach()||b.v||b.how).sort((a,b)=>MUS.indexOf(a.m)-MUS.indexOf(b.m)||a.n.localeCompare(b.n,'es'))};
 async function bibSave(id,d){id=id||newId('e');BIB[id]=d;bibIx=null;try{localStorage.setItem(bibLs(),JSON.stringify(BIB))}catch(e){}await op({op:'put',u:me.id,c:'biblio',i:id,d});return id}
 const bibData=b=>({n:b.n,m:b.m||'Otro',v:b.v||'',vt:!!b.vt,how:b.how||'',al:b.al||[]});
@@ -2102,7 +2119,7 @@ function bibDl(){let d=$('#bib-dl');if(!d){d=document.createElement('datalist');
 function renderBib(){const el=$('#v-ejer'),co=isCoach(),all=bibList(),done=all.filter(b=>b.v).length,left=all.length-done;
  const ms=MUS.filter(m=>all.some(b=>b.m===m));if(bibM&&!ms.includes(bibM))bibM='';
  const ref=co&&!bibSql?`<div class="card" style="border-color:#fbbf2466"><h2>Falta un paso para tus clientes</h2><p class="sub">Puedes ir poniendo vídeos ya, pero tus clientes no los verán hasta que hagas esto una vez: copia el código, abre Supabase, pégalo y pulsa Run.</p><div class="row"><button class="btn" data-bc="sql">1. Copiar código</button><a class="btn s" style="text-decoration:none" target="_blank" rel="noopener" href="https://supabase.com/dashboard/project/${esc(((window.APP_CONFIG||{}).url||'').replace(/^https:\/\/([^.]+).*$/,'$1'))}/sql/new">2. Abrir Supabase</a></div></div>`:'';
- el.innerHTML=ref+`<div class="card"><h2>Biblioteca de ejercicios</h2>${co?`<p class="sub">${done} de ${all.length} ejercicios con vídeo. Salen los de tu plan y los de tus clientes.</p><div class="bbar"><i style="width:${all.length?done/all.length*100:0}%"></i></div>
+ el.innerHTML=ref+`<div class="card"><h2>Biblioteca de ejercicios</h2>${co?`<p class="sub">${done} de ${all.length} ejercicios con vídeo. Es una lista general: quita los que no uses y añade los que falten. Los de tus clientes que no estén se añaden solos.</p><div class="bbar"><i style="width:${all.length?done/all.length*100:0}%"></i></div>
  <div class="row"><button class="btn" data-bc="add">+ Añadir ejercicio</button>${left?`<button class="btn s" data-bc="list">Copiar lista para grabar (${left})</button>`:''}</div>
  <details class="nt" style="margin-top:12px"><summary>Cómo subir un vídeo</summary><p>1. Sube el vídeo a YouTube con visibilidad «Oculto». Si lo pones «Privado», tus clientes no podrán verlo.<br>2. En YouTube, pulsa Compartir y Copiar enlace.<br>3. Vuelve aquí y pulsa «Pegar enlace» en su ejercicio.<br><br>Un vídeo oculto no sale en tu canal ni en el buscador, pero cualquiera que tenga el enlace puede verlo.</p></details>`:'<p class="sub">Toca un ejercicio para ver cómo se hace.</p>'}</div>
  <div id="bib-ed"></div>
@@ -2124,7 +2141,7 @@ function bibEdit(b,url){BE={id:b.id||'',n0:b.n||'',b:{...bibData(b),n:b.n||''}};
  <label class="f">Enlace de YouTube<input id="be-u" inputmode="url" autocomplete="off" placeholder="Pega aquí el enlace" value="${esc(url||(b.v?ytUrl(b):''))}"></label>
  <label class="f">Cómo se hace<textarea id="be-h" rows="4" placeholder="Colocación, recorrido, errores típicos…">${esc(b.how||'')}</textarea></label>
  ${al.length||near.length?`<div><small style="color:var(--mut)">¿Es el mismo ejercicio con otro nombre? Márcalo y le saldrá también este vídeo.</small><div class="chips">${[...al.map(n=>[n,1]),...near.map(u=>[u.n,0])].map(([n,p])=>`<button type="button" class="chip" data-bal="${esc(n)}" aria-pressed="${!!p}">${esc(n)}</button>`).join('')}</div></div>`:''}
- <div class="row"><button class="btn" type="submit">Guardar</button><button class="btn s" type="button" data-bc="no">Cancelar</button>${b.id?'<button class="btn d" type="button" data-bc="del">Quitar</button>':''}</div></form>`;
+ <div class="row"><button class="btn" type="submit">Guardar</button><button class="btn s" type="button" data-bc="no">Cancelar</button>${b.n?'<button class="btn d" type="button" data-bc="del">Quitar de la lista</button>':''}</div></form>`;
  $('#bib-ed').scrollIntoView({block:'start'})}
 const bibDup=(v,id)=>bibAll().find(b=>b.v===v&&b.id!==id);
 async function bibPaste(b){let t='';try{t=await navigator.clipboard.readText()}catch(e){}
@@ -2150,10 +2167,10 @@ $('#v-ejer').addEventListener('click',async ev=>{const g=k=>{const x=ev.target.c
  if(k=g('data-bal')){const b=ev.target.closest('[data-bal]'),on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);BE.b.al=on?[...BE.b.al,k]:BE.b.al.filter(x=>x!==k);return}
  k=g('data-bc');if(k==='add')bibEdit({n:'',m:'Otro'});else if(k==='list')clip(bibListTxt(),'Lista copiada: pégala en Notas');else if(k==='no'){BE=null;renderBib()}
  else if(k==='sql')bibSqlTxt?clip(bibSqlTxt,'Código copiado'):toast('No se ha podido cargar el código. Prueba con conexión.');
- else if(k==='del'){const id=BE.id;ask('¿Quitar el vídeo y la explicación de este ejercicio? En YouTube no se borra nada.',async()=>{BE=null;delete BIB[id];bibIx=null;try{localStorage.setItem(bibLs(),JSON.stringify(BIB))}catch(e){}renderBib();await op({op:'del',u:me.id,c:'biblio',i:id})},'Quitar')}});
+ else if(k==='del'){const{id,b}=BE;ask(`¿Quitar ${b.n} de la biblioteca?${b.v?' Tus clientes dejarán de ver su vídeo. En YouTube no se borra nada.':''} Si lo necesitas, puedes volver a añadirlo.`,async()=>{BE=null;const p=bibSave(id,{n:b.n,m:b.m,al:b.al,hid:1});renderBib();toast('Quitado de la lista');await p},'Quitar')}});
 $('#v-ejer').addEventListener('submit',async ev=>{ev.preventDefault();if(!BE||!isCoach())return;const n=$('#be-n').value.trim(),u=$('#be-u').value.trim(),y=u?ytId(u):{v:'',vt:false};
  if(!n)return;if(!y){toast('Ese enlace no es de YouTube. Cópialo desde Compartir.');$('#be-u').focus();return}
- const c=bibFind(n);if(c&&c.id!==BE.id){toast('Ya tienes ese ejercicio: '+c.n);return}
+ const c=bibFind(n);if(c&&c.hid&&!BE.id)BE.id=c.id;else if(c&&c.id!==BE.id){toast('Ya tienes ese ejercicio: '+c.n);return}
  const al=BE.b.al.slice();if(BE.n0&&bibKey(BE.n0)!==bibKey(n)&&!al.some(x=>bibKey(x)===bibKey(BE.n0)))al.push(BE.n0);
  const d={n,m:$('#be-m').value,...y,how:$('#be-h').value.trim(),al:al.filter(x=>bibKey(x)!==bibKey(n))},id=BE.id;
  const go=async()=>{BE=null;const p=bibSave(id,d);renderBib();toast('Ejercicio guardado');await p},dup=y.v&&bibDup(y.v,id);

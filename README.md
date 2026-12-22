@@ -36,4 +36,5 @@ Cada mañana la base de datos escribe al cliente por el chat unos días antes de
 
 ## Biblioteca de ejercicios
 Pestaña «Ejercicios»: el coach pone a cada ejercicio un vídeo de YouTube (visibilidad «Oculto») y su explicación; el cliente los ve ahí y dentro de su rutina, en Registrar.
+La lista parte de una base general (`BCAT` en `index.html`) más los ejercicios de los clientes; el coach quita y añade los que quiera.
 Se guarda en `docs` del coach (col `biblio`) y se une a la rutina por el nombre del ejercicio. Para que los clientes puedan leerla, pega `biblioteca.sql` en Supabase > SQL Editor y pulsa Run (una vez).
