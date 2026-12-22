@@ -33,3 +33,7 @@ Pestaña «Pagos», solo para el coach: tarifa y próximo pago de cada cliente, 
 Se guarda en los datos del propio coach (`docs`, col `pagos`), así que los atletas no pueden leerlo. 
 Avisos automáticos al cliente: pega `pagos.sql` en Supabase > SQL Editor y pulsa Run, y vuelve a desplegar `chat-push` con el código actualizado para que también suene el móvil.
 Cada mañana la base de datos escribe al cliente por el chat unos días antes del pago y el mismo día.
+
+## Biblioteca de ejercicios
+Pestaña «Ejercicios»: el coach pone a cada ejercicio un vídeo de YouTube (visibilidad «Oculto») y su explicación; el cliente los ve ahí y dentro de su rutina, en Registrar.
+Se guarda en `docs` del coach (col `biblio`) y se une a la rutina por el nombre del ejercicio. Para que los clientes puedan leerla, pega `biblioteca.sql` en Supabase > SQL Editor y pulsa Run (una vez).
