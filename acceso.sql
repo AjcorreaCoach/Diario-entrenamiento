@@ -12,7 +12,7 @@ on conflict (user_id, col, id) do nothing;
 create or replace function public.access_of(u uuid) returns text
 language plpgsql stable security definer set search_path = public as $$
 declare
-  p record; a jsonb; g jsonb; f jsonb; c jsonb;
+  p record; dias int; a jsonb; g jsonb; f jsonb; c jsonb;
   hoy date := (now() at time zone 'Europe/Madrid')::date;
   fecha constant text := '^\d{4}-\d{2}-\d{2}$';
 begin
@@ -30,9 +30,10 @@ begin
 
   if a->>'st' = 'off' then return case when a->>'why' = 'pago' then 'pago' else 'off' end; end if;
   if a->>'st' is distinct from 'ok' and p.created_at >= (f->>'from')::timestamptz then return 'pend'; end if;
-  -- Corte automático: solo si el coach ha puesto los días de margen en Pagos > Tus tarifas.
-  if jsonb_typeof(c->'cut') = 'number' and coalesce(g->>'nocut','false') <> 'true' and g->>'due' ~ fecha
-     and hoy >= (g->>'due')::date + greatest(1, (c->>'cut')::numeric::int)
+  -- Corte automático: pasado el día de pago y los días de cortesía (4 si el coach no ha puesto otros; 0 = no se corta solo).
+  dias := case when jsonb_typeof(c->'cut') = 'number' then (c->>'cut')::numeric::int else 4 end;
+  if dias > 0 and coalesce(g->>'nocut','false') <> 'true' and g->>'due' ~ fecha
+     and hoy > (g->>'due')::date + dias
      and not (coalesce(a->>'hold','') ~ fecha and hoy <= (a->>'hold')::date)
   then return 'pago'; end if;
   return 'ok';

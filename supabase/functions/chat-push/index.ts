@@ -1,6 +1,6 @@
 // Supabase Edge Function "chat-push": manda un aviso al móvil cuando llega un mensaje del chat.
 // La app la llama justo después de enviar un mensaje. Solo avisa de mensajes reales y recientes,
-// y solo si quien llama es quien escribió el mensaje (o si es un aviso automático de pago aún sin avisar).
+// y solo si quien llama es quien escribió el mensaje (o si lo escribió la base de datos: aviso de pago o mensaje programado aún sin avisar).
 import { buildPushHTTPRequest } from "npm:@pushforge/builder@2.0.5";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -27,7 +27,10 @@ Deno.serve(async (req) => {
   // Aviso automático de pago: lo escribió la base de datos (está en pay_log). Se avisa una sola vez.
   const { data: auto } = await sb.from("pay_log").update({ pushed_at: new Date().toISOString() })
     .eq("message_id", id).is("pushed_at", null).select("athlete_id");
-  const pago = !!auto?.length;
+  // Mensaje programado (mejoras.sql): también lo escribió la base de datos y se avisa una sola vez.
+  const { data: prog } = auto?.length ? { data: null } : await sb.from("auto_push")
+    .update({ pushed_at: new Date().toISOString() }).eq("message_id", id).is("pushed_at", null).select("message_id");
+  const pago = !!auto?.length || !!prog?.length;
   const { data: u } = pago ? { data: null } : await sb.auth.getUser(token);
   if (!pago && !u?.user) return out({ error: "no autorizado" }, 401);
 

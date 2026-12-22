@@ -37,6 +37,16 @@ Cada mañana la base de datos escribe al cliente por el chat unos días antes de
 ## Control de acceso
 Pega `acceso.sql` en Supabase > SQL Editor y pulsa Run (después de `setup.sql`, `chat.sql` y `pagos.sql`). Hasta entonces la app funciona como siempre.
 - Las cuentas nuevas esperan a que el coach las acepte en «Clientes». Mientras, solo pueden rellenar el cuestionario y escribirle.
-- «Cortar acceso» en Pagos o en la ficha. Marcar «Ya ha pagado» lo devuelve. En «Tus tarifas» se puede poner un corte automático tras X días de retraso.
+- «Cortar acceso» en Pagos o en la ficha. Marcar «Ya ha pagado» lo devuelve. Además se corta solo pasados los días de cortesía de «Tus tarifas» (4 de serie, 0 para no cortar).
 - Lo aplica la base de datos (reglas RLS), no solo la pantalla, y no borra nada. Se guarda en los docs del coach, col `acceso`.
-- Vuelve a desplegar `chat-push` para que los avisos del grupo no lleguen a quien no tiene acceso.
+- `chat-push` tiene que llevar el código actual para que los avisos del grupo no lleguen a quien no tiene acceso.
+
+## Hoy, plantillas, hábitos y lista de la compra
+- «Hoy» (solo coach): resumen de cada cliente con entrenos, fatiga, revisión semanal, pagos, plan y mensajes. Es lo primero que ve el coach al abrir la app.
+- «Mis plantillas» (Plan, solo coach): entrenos y dietas que se ponen a uno o varios clientes. Se guardan en `docs` del coach (col `plantillas`), que los clientes no pueden leer.
+- Hábitos y rachas (Dieta y salud): la lista va en `config/main` (`hab`) y lo marcado cada día en `days/<fecha>` (`hab`).
+- Lista de la compra (Dieta y salud > Comidas): suma los alimentos de la dieta en vigor.
+
+## Mensajes programados, fotos y audios en el chat
+Pega `mejoras.sql` en Supabase > SQL Editor y pulsa Run, y vuelve a desplegar `chat-push` con el código actualizado para que los mensajes programados suenen en el móvil.
+Hasta entonces se puede escribir a varios clientes, pero no programar ni enviar fotos o audios: esos botones no aparecen.
