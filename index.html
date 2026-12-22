@@ -177,6 +177,7 @@ td.n{white-space:nowrap}
 .ch-r em{font-style:normal;font-size:12px;color:var(--mut);text-align:right}.ch-r em u{display:block;text-decoration:none;margin:4px 0 0 auto;width:fit-content;min-width:20px;height:20px;border-radius:10px;background:#ef4444;color:#fff;font:700 12px/20px Outfit,sans-serif;text-align:center;padding:0 6px}
 .ch-p{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 12px;padding:12px;border-radius:12px;background:#a78bfa1f;border:1px solid #a78bfa55;font-size:14px}.ch-p span{flex:1 1 200px}
 /* cuestionario inicial y clientes */
+.inv{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}.inv h3{margin:0 0 2px;font-size:18px}.inv .sub{margin-bottom:10px}
 .ink{position:fixed;inset:0;z-index:7;color-scheme:dark;color:var(--ink);background:radial-gradient(110% 55% at 100% 0%,#3a2270 0%,#1a1230 45%,#0b0b0c 85%) #0b0b0c;display:flex;flex-direction:column;--line:#ffffff24;--field:#ffffff0f;--card:#ffffff0d;--mut:#b9bac0}
 .ink-h{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;max-width:680px;width:100%;margin:0 auto}
 .ink-h img{width:38px;height:38px;border-radius:9px}.ink-h b{font:700 16px/1.2 Outfit,sans-serif;display:block}.ink-h small{color:var(--mut);font-size:13px}.ink-h div{flex:1}
@@ -322,8 +323,11 @@ nav button .nb{display:inline-block;margin-inline-start:6px;min-width:20px;borde
   </div>
  </section>
  <section id="v-clientes" hidden>
-  <div class="card"><h2>Invitar a un cliente</h2><p class="sub">Mándale el enlace. Crea su cuenta, rellena tu cuestionario y te aparece aquí abajo como «Nuevo».</p>
-   <div class="row"><button class="btn" id="inv-go">Enviar invitación</button><button class="btn s" id="inv-cp">Copiar enlace</button></div></div>
+  <div class="card"><h2>Invitar a un cliente</h2><p class="sub">Elige el enlace según quién sea. Cuando cree su cuenta te aparece aquí abajo.</p>
+   <div class="inv"><h3>Cliente nuevo</h3><p class="sub">Crea su cuenta y rellena tu cuestionario inicial.</p>
+    <div class="row"><button class="btn" data-inv="go">Enviar invitación</button><button class="btn s" data-inv="cp">Copiar enlace</button></div></div>
+   <div class="inv"><h3>Ya es cliente mío</h3><p class="sub">Crea su cuenta y entra directamente, sin cuestionario.</p>
+    <div class="row"><button class="btn" data-inv="go" data-sin="1">Enviar invitación</button><button class="btn s" data-inv="cp" data-sin="1">Copiar enlace</button></div></div></div>
   <div class="card"><h2>Mis clientes</h2><p class="sub">Toca un nombre para ver su cuestionario y hacerle el plan.</p><div id="cl-list"></div></div>
  </section>
  <section id="v-hist" hidden>
@@ -1650,10 +1654,11 @@ async function start2(user){
  chSeenLoad();chLoad().then(()=>{chSub();const q=new URLSearchParams(location.search);if(q.has('chat')){window.history.replaceState(null,'',location.pathname);if(CH.ok)chOpenTo(q.get('chat'))}setTimeout(pgClient,1700);if(chPushState()==='on')chPushOn(true)});
 }
 /* pantalla de acceso */
-const ALTA=new URLSearchParams(location.search).has('alta');let authMode=ALTA?'up':'in';
+const ALTA=new URLSearchParams(location.search).has('alta'),ALTA_SIN=new URLSearchParams(location.search).get('alta')==='cliente';/* ?alta=1 cliente nuevo, ?alta=cliente ya es cliente y no rellena el cuestionario */
+let authMode=ALTA?'up':'in';
 function renderAuth(msg){
  $('#auth').hidden=false;$('#app').hidden=true;
- $('#auth-box').innerHTML=`<img src="logo.png" alt="AJ Correa Coach" class="alogo"><h1>Diario de entrenamiento</h1><p class="sub">${authMode==='up'?(ALTA?'Te doy la bienvenida al equipo. Crea tu cuenta y después rellena tu cuestionario inicial.':'Crea tu cuenta'):authMode==='reset'?'Te enviaremos un enlace para cambiar la contraseña':authMode==='new'?'Escribe tu nueva contraseña':'Entra con tu cuenta'}</p>
+ $('#auth-box').innerHTML=`<img src="logo.png" alt="AJ Correa Coach" class="alogo"><h1>Diario de entrenamiento</h1><p class="sub">${authMode==='up'?(ALTA_SIN?'Crea tu cuenta y entra directamente a tu app de seguimiento.':ALTA?'Te doy la bienvenida al equipo. Crea tu cuenta y después rellena tu cuestionario inicial.':'Crea tu cuenta'):authMode==='reset'?'Te enviaremos un enlace para cambiar la contraseña':authMode==='new'?'Escribe tu nueva contraseña':'Entra con tu cuenta'}</p>
  <form id="auth-f">${authMode==='up'?'<label class="f">Nombre<input id="a-name" autocomplete="name" required></label>':''}
  ${authMode!=='new'?'<label class="f">Email<input id="a-mail" type="email" autocomplete="email" required></label>':''}
  ${authMode!=='reset'?`<label class="f">Contraseña<input id="a-pass" type="password" minlength="8" autocomplete="${authMode==='in'?'current-password':'new-password'}" required></label>`:''}
@@ -1665,7 +1670,7 @@ $('#auth').addEventListener('click',ev=>{const b=ev.target.closest('[data-am]');
 $('#auth').addEventListener('submit',async ev=>{ev.preventDefault();const v=id=>{const e=$(id);return e?e.value.trim():''};const btn=ev.target.querySelector('button');btn.disabled=true;let r;
  try{
   if(authMode==='in'){r=await sb.auth.signInWithPassword({email:v('#a-mail'),password:$('#a-pass').value});if(r.error)throw r.error}
-  else if(authMode==='up'){r=await sb.auth.signUp({email:v('#a-mail'),password:$('#a-pass').value,options:{data:{name:v('#a-name'),share:$('#a-share')?$('#a-share').checked:true},emailRedirectTo:location.origin+location.pathname}});if(r.error)throw r.error;if(!r.data.session){authMode='in';renderAuth('Cuenta creada. Revisa tu email y pulsa el enlace de confirmación; después entra aquí.');return}}
+  else if(authMode==='up'){r=await sb.auth.signUp({email:v('#a-mail'),password:$('#a-pass').value,options:{data:{name:v('#a-name'),share:$('#a-share')?$('#a-share').checked:true,...(ALTA_SIN?{sin_cuestionario:true}:{})},emailRedirectTo:location.origin+location.pathname}});if(r.error)throw r.error;if(!r.data.session){authMode='in';renderAuth('Cuenta creada. Revisa tu email y pulsa el enlace de confirmación; después entra aquí.');return}}
   else if(authMode==='reset'){r=await sb.auth.resetPasswordForEmail(v('#a-mail'),{redirectTo:location.origin+location.pathname});if(r.error)throw r.error;renderAuth('Si el email existe, te llegará un enlace en unos minutos.');return}
   else if(authMode==='new'){r=await sb.auth.updateUser({password:$('#a-pass').value});if(r.error)throw r.error;authMode='in';window.history.replaceState(null,'',location.pathname);toast('Contraseña guardada');const{data}=await sb.auth.getSession();if(data.session)start(data.session.user);return}
  }catch(e){const m=String(e.message||e);renderAuth(/Invalid login/i.test(m)?'Email o contraseña incorrectos.':/confirm/i.test(m)?'Confirma tu email antes de entrar (revisa la bandeja de entrada y el spam).':/registered/i.test(m)?'Ese email ya tiene cuenta. Entra o recupera la contraseña.':'No se pudo: '+m)}
@@ -1867,7 +1872,8 @@ $('#v-pagos').addEventListener('submit',async ev=>{ev.preventDefault();const f=e
  PG.ed=null;if(!((PG.docs.tarifas||{}).items||[]).some(t=>t.id===n.tar))await pgSave('tarifas',{...clone(pgCfg()),v:2});await pgSave(id,n);renderPagos();toast('Guardado')});
 /* ---------- cuestionario inicial del cliente y lista de clientes del coach ----------
    docs col 'intake': id 'main' = respuestas del cliente {st:'draft'|'sent',step,a:{},ph:{},poses:[],adj:[],m:{},consent,sentAt};
-   id 'coach' = estado que pone el coach {asked,ready}. */
+   id 'coach' = estado que pone el coach {asked,ready,skip};
+   id 'skip' = {at}, lo guarda la app del cliente cuando entra con el enlace «Ya es cliente mío». */
 const INK_FROM='2026-12-21';/* las cuentas creadas desde este día ven el cuestionario al entrar; a las anteriores se lo pide el coach */
 const INK_CONSENT='Acepto que AJ Correa Coach use mis respuestas, incluidos mis datos de salud y mis fotos, para preparar y seguir mi plan. Solo las vemos mi coach y yo, y puedo pedir que se borren cuando quiera.';
 /* campo: [clave, pregunta, tipo, opciones]. req = obligatoria, imp = "Importante", h = ayuda, none = botón de respuesta rápida */
@@ -1911,7 +1917,10 @@ const inkEl=()=>$('#ink');
 const inkAge=n=>{if(!/^\d{4}-\d\d-\d\d$/.test(n||''))return null;const a=pd(n),t=new Date();let y=t.getFullYear()-a.getFullYear();if(t.getMonth()<a.getMonth()||t.getMonth()===a.getMonth()&&t.getDate()<a.getDate())y--;return y>=0&&y<120?y:null};
 const inkVis=(f,a)=>!f[3].if||a[f[3].if[0]]===f[3].if[1];
 const isCoach=()=>!!(profile&&profile.role==='coach');
-function inkPending(){if(!me||!profile||isCoach()||uid!==me.id)return false;const m=S.intake.main,c=S.intake.coach;if(m&&m.st==='sent')return false;return!!(m||(c&&c.asked)||(profile.created_at||'')>=INK_FROM)}
+/* sin cuestionario: por el enlace o porque lo quita el coach. Si el coach se lo pide después, manda la petición */
+const inkSkip=o=>!(o.coach&&o.coach.asked)&&!!(o.skip||(o.coach&&o.coach.skip));
+async function inkSkipSave(){if(isCoach()||uid!==me.id||S.intake.skip||!(ALTA_SIN||(me.user_metadata||{}).sin_cuestionario))return;const d={at:new Date().toISOString()};S.intake.skip=d;lsSave();inkPill();renderInkOwn();await op({op:'put',u:me.id,c:'intake',i:'skip',d})}
+function inkPending(){if(!me||!profile||isCoach()||uid!==me.id)return false;const m=S.intake.main,c=S.intake.coach;if((m&&m.st==='sent')||inkSkip(S.intake))return false;return!!(m||(c&&c.asked)||(profile.created_at||'')>=INK_FROM)}
 function inkPill(){const el=$('#inkpill');if(!el)return;
  if(isCoach()){const n=clNew();el.hidden=!n;if(n)el.innerHTML=`<span aria-hidden="true">📋</span>${n===1?'Tienes 1 cuestionario por revisar':`Tienes ${n} cuestionarios por revisar`}<u>Ver</u>`;const b=$('#cl-nb');if(b){b.hidden=!n;b.textContent=n}return}
  el.hidden=!inkPending();if(!el.hidden)el.innerHTML=`<span aria-hidden="true">📋</span>${S.intake.main?'Te falta terminar tu cuestionario inicial':'Rellena tu cuestionario inicial'}<u>${S.intake.main?'Seguir':'Empezar'}</u>`}
@@ -1995,17 +2004,17 @@ document.addEventListener('click',ev=>{if(ev.target.id==='ink-re')inkOpen()});
 let CL={};
 async function loadIntakes(){if(!sb||!isCoach())return;const o={};for(let f=0;;f+=500){const{data,error}=await sb.from('docs').select('user_id,id,data').eq('col','intake').order('user_id').order('id').range(f,f+499);if(error)return;for(const r of data)(o[r.user_id]=o[r.user_id]||{})[r.id]=r.data;if(data.length<500)break}CL=o;inkPill();if(tab==='clientes')renderClientes()}
 /* 0 nuevo, 1 cambió respuestas, 2 rellenando, 3 pedido, 4 sin cuestionario, 5 plan listo */
-function clState(id){const{main:m,coach:c}=CL[id]||{};if(m&&m.st==='sent')return!(c&&c.ready)?0:m.sentAt>c.ready?1:5;if(m)return 2;const a=athletes.find(x=>x.id===id);return(c&&c.asked)||(a&&(a.created_at||'')>=INK_FROM)?3:4}
+function clState(id){const{main:m,coach:c}=CL[id]||{};if(m&&m.st==='sent')return!(c&&c.ready)?0:m.sentAt>c.ready?1:5;if(inkSkip(CL[id]||{}))return 4;if(m)return 2;const a=athletes.find(x=>x.id===id);return(c&&c.asked)||(a&&(a.created_at||'')>=INK_FROM)?3:4}
 const CLS=[['Nuevo','n'],['Ha cambiado','n'],['Rellenándolo',''],['Sin empezar',''],['Sin cuestionario',''],['Plan listo','ok']];
 const clMine=()=>athletes.filter(a=>a.id!==(me&&me.id));
 const clNew=()=>clMine().filter(a=>clState(a.id)<2).length;
 const clName=a=>{const m=(CL[a.id]||{}).main,x=m&&m.st==='sent'?`${m.a.nombre||''} ${m.a.apellidos||''}`.trim():'';return x||a.name||a.email||'Cliente'};
 const clIni=n=>n.split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase();
-const invUrl=()=>location.origin+location.pathname+'?alta=1';
-const invTxt=()=>`¡Hola! Te doy la bienvenida al equipo 💪\n\n1. Abre este enlace y crea tu cuenta:\n${invUrl()}\n\n2. Rellena tu cuestionario inicial.\n\nCon tus respuestas te preparo el plan a medida.`;
+const invUrl=sin=>location.origin+location.pathname+'?alta='+(sin?'cliente':'1');
+const invTxt=sin=>sin?`¡Hola! Ya tengo lista la app donde vamos a llevar tu seguimiento 💪\n\nAbre este enlace y crea tu cuenta:\n${invUrl(true)}\n\nNo tienes que rellenar ningún cuestionario. Cuando entres, avísame.`:`¡Hola! Te doy la bienvenida al equipo 💪\n\n1. Abre este enlace y crea tu cuenta:\n${invUrl()}\n\n2. Rellena tu cuestionario inicial.\n\nCon tus respuestas te preparo el plan a medida.`;
 function renderClientes(){if(!isCoach()){show('log');return}
  const L=clMine().map(a=>({a,s:clState(a.id),n:clName(a)})).sort((x,y)=>x.s-y.s||x.n.localeCompare(y.n,'es'));
- $('#cl-list').innerHTML=L.length?`<div class="fsigs">${L.map(({a,s,n})=>{const m=(CL[a.id]||{}).main;const sub=s<2||s===5?(m.a.obj||''):s===2?`Va por el paso ${Math.max(1,m.step||1)} de ${INK.length}`:s===3?'Aún no ha abierto el cuestionario':'Pídeselo desde su ficha';
+ $('#cl-list').innerHTML=L.length?`<div class="fsigs">${L.map(({a,s,n})=>{const m=(CL[a.id]||{}).main;const sub=s<2||s===5?(m.a.obj||''):s===2?`Va por el paso ${Math.max(1,m.step||1)} de ${INK.length}`:s===3?'Aún no ha abierto el cuestionario':inkSkip(CL[a.id]||{})?'Ya era cliente: no tiene que rellenarlo':'Pídeselo desde su ficha';
   return`<button class="fsig clr" data-cl="${esc(a.id)}"><span class="av">${esc(clIni(n))}</span><div><b>${esc(n)}</b><small>${esc(sub.length>70?sub.slice(0,70)+'…':sub)}</small></div><span class="clt ${CLS[s][1]}">${CLS[s][0]}</span></button>`}).join('')}</div>`:'<p class="empty">Todavía no tienes clientes. Mándales la invitación de arriba.</p>'}
 function fiAns(f,d){const[k,,t]=f,v=d.a[k];if(v==null||v==='')return'';return t==='scale'?v+' / 10':t==='date'?pd(v).toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'}):t==='num'?v+' '+f[3].u:String(v)}
 let fiId=null;
@@ -2022,7 +2031,7 @@ function fiDraw(){const a=athletes.find(x=>x.id===fiId);if(!a)return;const s=clS
    if(q.f[0][2]==='photos'){const ms=DEF_MEDS.filter(([k])=>num(d.m&&d.m[k])!=null);const ph=INK_PH.filter(([k])=>d.ph&&d.ph[k]).map(([k,l])=>[d.ph[k],l]).concat((d.poses||[]).map((p,i)=>[p,'Pose '+(i+1)]));
     return(im('📸 Fotos iniciales',ph)||'<h3>📸 Fotos iniciales</h3><p class="sub">No ha subido fotos.</p>')+(ms.length?`<h3>Medidas</h3><div class="fi-c"><dl>${ms.map(([k,l])=>`<div><dt>${esc(l)}</dt><dd>${esc(d.m[k])} cm</dd></div>`).join('')}</dl></div>`:'')}
    return`<h3>${q.ic} ${esc(q.t)}</h3><div class="fi-c"><dl>${r}</dl></div>`+(q.f.some(f=>f[2]==='files')?im('Dieta o rutina que ha adjuntado',(d.adj||[]).map((p,i)=>[p,'Adjunto '+(i+1)])):'')}).join('')}`}
- else b=`<p class="ink-lead">${s===2?'Está rellenando el cuestionario. Verás sus respuestas aquí cuando lo envíe.':s===3?'Verá el cuestionario al abrir la app.':'Este cliente entró antes de tener el cuestionario.'}</p><div class="fi-act">${s===4?'<button class="btn" data-fi="ask">Pedirle el cuestionario</button>':''}<button class="btn s" data-fi="plan">Hacer su plan</button>${CH.ok?'<button class="btn s" data-fi="chat">Chat</button>':''}</div><div id="fi-pay"></div>`;
+ else b=`<p class="ink-lead">${s===2?'Está rellenando el cuestionario. Verás sus respuestas aquí cuando lo envíe.':s===3?'Verá el cuestionario al abrir la app.':inkSkip(CL[a.id]||{})?'Entra en la app sin cuestionario. Si algún día quieres sus respuestas, pídeselo aquí.':'Este cliente entró antes de tener el cuestionario.'}</p><div class="fi-act">${s===4?'<button class="btn" data-fi="ask">Pedirle el cuestionario</button>':'<button class="btn s" data-fi="skip">Quitarle el cuestionario</button>'}<button class="btn s" data-fi="plan">Hacer su plan</button>${CH.ok?'<button class="btn s" data-fi="chat">Chat</button>':''}</div><div id="fi-pay"></div>`;
  $('#ficha').innerHTML=`<div class="ink-h"><div><b>Ficha de cliente</b><small>${sent?'Enviado el '+fmtD(ds(new Date(d.sentAt))):esc(a.email||'')}</small></div><button class="ink-x" data-fi="x">Cerrar</button></div><div class="ink-b"><div class="ink-w"><span class="clt ${CLS[s][1]}">${CLS[s][0]}</span><h2 style="margin-top:12px">${esc(n)}</h2>${b}</div></div>`;phFill($('#ficha'))}
 function fiText(a){const d=CL[a.id].main,o=['CUESTIONARIO INICIAL: '+clName(a)];const g=inkAge(d.a.nac);if(g!=null)o.push('Edad: '+g+' años');for(const q of INK){const r=q.f.filter(f=>f[1]&&f[2]!=='files'&&inkVis(f,d.a)).map(f=>[f[1],fiAns(f,d)]).filter(x=>x[1]);if(r.length)o.push('\n'+q.t.toUpperCase(),...r.map(x=>'- '+x[0]+': '+x[1]))}
  const ms=DEF_MEDS.filter(([k])=>num(d.m&&d.m[k])!=null);if(ms.length)o.push('\nMEDIDAS',...ms.map(([k,l])=>`- ${l}: ${d.m[k]} cm`));return o.join('\n')}
@@ -2030,13 +2039,14 @@ async function clip(t,ok){try{await navigator.clipboard.writeText(t);toast(ok)}c
 async function clSet(id,p){const d={...((CL[id]||{}).coach||{}),...p};(CL[id]=CL[id]||{}).coach=d;if(id===uid)S.intake.coach=d;await op({op:'put',u:id,c:'intake',i:'coach',d});inkPill();renderClientes();if(fiId===id)fiRender()}
 $('#ficha').addEventListener('click',async ev=>{const l=ev.target.closest('[data-lb]');if(l){lbOpen(l.dataset.lb,l.dataset.cap);return}const b=ev.target.closest('[data-fi]');if(!b)return;const id=fiId,a=athletes.find(x=>x.id===id),k=b.dataset.fi;
  if(k==='x')fiClose();else if(k==='ready'){await clSet(id,{ready:new Date().toISOString()});toast('Marcado como plan listo')}else if(k==='unready')clSet(id,{ready:null});
- else if(k==='ask'){await clSet(id,{asked:new Date().toISOString()});toast('Lo verá al abrir la app')}else if(k==='copy')clip(fiText(a),'Respuestas copiadas');
+ else if(k==='ask'){await clSet(id,{asked:new Date().toISOString(),skip:null});toast('Lo verá al abrir la app')}else if(k==='skip'){await clSet(id,{skip:new Date().toISOString(),asked:null});toast('Ya no le saldrá el cuestionario')}else if(k==='copy')clip(fiText(a),'Respuestas copiadas');
  else if(k==='chat'){fiClose();chOpenTo(id)}else if(k==='plan'){fiClose();if(id!==uid)await switchTo(id);show('plan');scrollTo({top:0})}});
 $('#v-clientes').addEventListener('click',async ev=>{const c=ev.target.closest('[data-cl]');if(c){fiOpen(c.dataset.cl);return}
- if(ev.target.id==='inv-go'){if(navigator.share){try{await navigator.share({text:invTxt()})}catch(e){}}else window.open('https://wa.me/?text='+encodeURIComponent(invTxt()),'_blank','noopener')}
- if(ev.target.id==='inv-cp')clip(invUrl(),'Enlace copiado')});
+ const i=ev.target.closest('[data-inv]');if(!i)return;const sin=!!i.dataset.sin;
+ if(i.dataset.inv==='cp'){clip(invUrl(sin),sin?'Enlace sin cuestionario copiado':'Enlace con cuestionario copiado');return}
+ if(navigator.share){try{await navigator.share({text:invTxt(sin)})}catch(e){}}else window.open('https://wa.me/?text='+encodeURIComponent(invTxt(sin)),'_blank','noopener')});
 addEventListener('keydown',ev=>{if(ev.key==='Escape'&&fiId&&$('#lb').hidden)fiClose()});
-async function inkStart(){$('#nav-cl').hidden=!isCoach();if(isCoach()){await loadIntakes();return}if(mode==='db'&&inkPending())inkOpen()}
+async function inkStart(){$('#nav-cl').hidden=!isCoach();if(isCoach()){await loadIntakes();return}await inkSkipSave();if(mode==='db'&&inkPending())inkOpen()}
 
 /* arranque */
 $('#date').value=cur.date;
