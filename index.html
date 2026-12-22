@@ -206,6 +206,11 @@ td.n{white-space:nowrap}
 .fi-al{border:1px solid #facc1566;background:#facc1514;border-radius:14px;padding:12px 14px;font-size:14px;margin:10px 0}.fi-act{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.fi-act .btn{display:inline-flex;align-items:center;text-decoration:none}.ink .fi-act .btn.s{color:#fff}
 .clt{font:700 12px Outfit,sans-serif;border-radius:999px;padding:4px 10px;flex:none;align-self:center;border:1px solid var(--line);color:var(--mut)}.clt.n{background:linear-gradient(135deg,#c4b5fd,#a78bfa);color:#170b30;border-color:transparent}.clt.ok{color:var(--up)}
 .clr{width:100%;cursor:pointer}.clr>div{flex:1}.clr .av{flex:none;width:44px;height:44px;border-radius:50%;background:#a78bfa33;color:var(--ord);display:grid;place-items:center;font:700 16px Outfit,sans-serif}
+.lf-h{font-size:26px;margin:18px 0 4px}.lf-l{font:600 15px Outfit,sans-serif;margin-top:12px}.lf-l:first-child{margin-top:0}.lf-l+.chips{margin:6px 0 12px}
+.lf-w{border:2px solid #f59e0b;background:#f59e0b1f;border-radius:14px;padding:12px 14px;margin:12px 0}.lf-w b{font:700 17px Outfit,sans-serif}.lf-w p{margin:4px 0 0;font-size:15px}
+.lf-p{margin:-16px -16px 14px}.lf-p img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:13px 13px 0 0;background:var(--field)}.lf-p figcaption{font-size:12px;color:var(--mut);padding:6px 16px 0}
+.lf-r h3{font-size:21px;margin-bottom:4px}.lf-r h4{font:600 16px Outfit,sans-serif;margin:14px 0 4px}.lf-r ul,.lf-r ol{margin:0;padding-inline-start:22px}.lf-r li{margin:4px 0}.lf-r .sub{margin:6px 0}
+.lf-d{border-bottom:1px solid var(--line)}.lf-d summary{padding:12px 0;min-height:44px;cursor:pointer}.lf-d summary small{display:block;color:var(--mut);font-size:13px}#v-life .icons a{color:inherit}#v-life .btn:disabled{opacity:.6;cursor:default}
 nav button .nb{display:inline-block;margin-inline-start:6px;min-width:20px;border-radius:10px;background:#a78bfa;color:#170b30;font:700 12px/20px Outfit,sans-serif;padding:0 6px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -230,6 +235,7 @@ nav button .nb{display:inline-block;margin-inline-start:6px;min-width:20px;borde
    <button role="tab" data-t="clientes" id="nav-cl" aria-selected="false" hidden>Clientes<span class="nb" id="cl-nb" hidden></span></button>
    <button role="tab" data-t="pagos" id="t-pagos" aria-selected="false" hidden>Pagos</button>
    <button role="tab" data-t="day" aria-selected="false">Dieta y salud</button>
+   <button role="tab" data-t="life" id="t-life" aria-selected="false" hidden>Lifestyle</button>
    <button role="tab" data-t="prog" aria-selected="false">Progreso</button>
    <button role="tab" data-t="fotos" aria-selected="false">Fotos y medidas</button>
    <button role="tab" data-t="weeks" aria-selected="false">Semanas</button>
@@ -253,6 +259,7 @@ nav button .nb{display:inline-block;margin-inline-start:6px;min-width:20px;borde
   <label class="hyp-t"><input type="checkbox" id="hyp-on"> Frases motivadoras al apuntar series</label>
  </section>
  <section id="v-day" hidden></section>
+ <section id="v-life" hidden></section>
  <section id="v-prog" hidden>
   <div id="fat-team"></div>
   <div class="card" id="fat"></div>
@@ -445,10 +452,10 @@ $('#dlg-n').addEventListener('click',()=>$('#dlg').style.display='none');
 
 /* ---------- datos (Supabase, con caché y cola sin conexión) ---------- */
 const defCfg=(full)=>({start:full?'2026-12-14':ds(new Date()),total:20,blocks:[{id:'b1',n:'Bloque 1',w:full?12:20,days:full?clone(DEF_DAYS):[{id:'d1',n:'Día 1',ex:[]}]}],nutri:full?clone(DEF_NUTRI):{meals:{low:[],high:[],rest:[]},sup:[],steps:{low:10000,high:10000,rest:15000},map:{}},prot:full?clone(DEF_PROT):{items:[],notes:''}});
-const S={sessions:{},body:{},days:{},labs:{},photos:{},intake:{},cfg:null};let sb=null,me=null,profile=null,uid=null,athletes=[],mode='local',lastErr='';
+const S={sessions:{},body:{},days:{},labs:{},photos:{},intake:{},recetas:{},cfg:null};let sb=null,me=null,profile=null,uid=null,athletes=[],mode='local',lastErr='';
 const LS='ajc_diario';
 const lsKey=()=>LS+'_'+(uid||'x');
-function lsLoad(){S.sessions={};S.body={};S.days={};S.labs={};S.photos={};S.intake={};S.cfg=null;try{const j=JSON.parse(localStorage.getItem(lsKey())||'{}');S.sessions=j.sessions||{};S.body=j.body||{};S.days=j.days||{};S.labs=j.labs||{};S.photos=j.photos||{};S.intake=j.intake||{};S.cfg=j.cfg||null}catch(e){}}
+function lsLoad(){S.sessions={};S.body={};S.days={};S.labs={};S.photos={};S.intake={};S.recetas={};S.cfg=null;try{const j=JSON.parse(localStorage.getItem(lsKey())||'{}');S.sessions=j.sessions||{};S.body=j.body||{};S.days=j.days||{};S.labs=j.labs||{};S.photos=j.photos||{};S.intake=j.intake||{};S.recetas=j.recetas||{};S.cfg=j.cfg||null}catch(e){}}
 const lsSave=()=>{try{localStorage.setItem(lsKey(),JSON.stringify(S))}catch(e){}};
 const qGet=()=>{try{return JSON.parse(localStorage.getItem(LS+'_q')||'[]')}catch(e){return[]}};
 const qSet=q=>{try{localStorage.setItem(LS+'_q',JSON.stringify(q))}catch(e){}};
@@ -1074,7 +1081,7 @@ function renderDay(){
  ${secs.map(s=>{const done=s.items.filter(i=>D.done.includes(i.id)).length;return `<div class="card"><div class="exh"><h2>${s.t}</h2><span class="pres">${done}/${s.items.length}</span></div>
   ${s.k==='prot'?'<p class="sub">Sección privada: solo se ve cuando la activas en este dispositivo.</p>':''}
   ${s.k==='meal'&&s.items.length?macCard(sumM(s.items.map(i=>i.mac)),TYPES[D.type]+' day · '+nvName(N),sumM(s.items.filter(i=>D.done.includes(i.id)).map(i=>i.mac))):''}
-  ${s.items.length?s.items.map(i=>`<label class="ck"><input type="checkbox" data-ck="${esc(i.id)}"${D.done.includes(i.id)?' checked':''}><span><b>${esc(i.n)}</b><small>${esc(i.sub)}</small>${i.mac?macChips(i.mac)+(i.alt!=null?`<button class="mpick" style="margin-top:6px" data-swalt="${i.alt}">Ver alternativas con los mismos macros</button>`:'')+(i.mac.miss.length?`<span class="mwarn" style="display:block">Sin datos: ${esc(i.mac.miss.join(', '))}</span>`:''):''}</span></label>`).join(''):'<p class="empty">Nada para este día.</p>'}
+  ${s.items.length?s.items.map(i=>`<label class="ck"><input type="checkbox" data-ck="${esc(i.id)}"${D.done.includes(i.id)?' checked':''}><span><b>${esc(i.n)}</b><small>${esc(i.sub)}</small>${i.mac?macChips(i.mac)+(i.alt!=null?`<button class="mpick" style="margin-top:6px" data-swalt="${i.alt}">Ver alternativas con los mismos macros</button>${lfOn()?`<button class="mpick" style="margin:6px 0 0 6px" data-lfgo="${i.alt}">Crear receta</button>`:''}`:'')+(i.mac.miss.length?`<span class="mwarn" style="display:block">Sin datos: ${esc(i.mac.miss.join(', '))}</span>`:''):''}</span></label>`).join(''):'<p class="empty">Nada para este día.</p>'}
   ${s.k==='meal'?`<details class="nt calc"><summary>Calculadora de alimentos</summary><p class="sub" style="margin-top:6px">Escribe un alimento por línea con su cantidad, por ejemplo "150 gr pollo" o "2 huevos". Pesos en crudo.</p><textarea id="calc-in" rows="4" placeholder="150 gr pollo&#10;100 gr arroz&#10;2 huevos">${esc(calcTxt)}</textarea><div class="res" id="calc-out">${calcOut()}</div></details>`:''}
   ${s.k==='meal'?`<label class="f" style="margin-top:8px">Cambios o extras fuera de dieta<input data-f="off" value="${esc(D.off??'')}" placeholder="p. ej. cambié el arroz por patata"></label>`:''}
   ${s.k==='meal'&&(N.obs||[]).length?`<details class="nt"><summary>Observaciones de la dieta</summary><ul style="margin:6px 0 0;padding-left:18px">${N.obs.map(x=>`<li style="margin:3px 0">${esc(x)}</li>`).join('')}</ul></details>`:''}
@@ -1116,6 +1123,7 @@ function renderLabs(){
 $('#v-day').addEventListener('click',async ev=>{
  const t=ev.target.closest('[data-type]');if(t){dayDraft._t=1;dayDraft.type=t.dataset.type;dayDraft.done=dayDraft.done.filter(id=>!id.startsWith('meal:')&&!id.startsWith('prot:'));renderDay();return}
  const swm=ev.target.closest('[data-swm]');if(swm){swMode=swm.dataset.swm;const c=swm.closest('.card');c.outerHTML=swapCard(dayDraft.type);return}
+ const lfg=ev.target.closest('[data-lfgo]');if(lfg){ev.preventDefault();LF={...LF,uid,type:dayDraft.type,meal:+lfg.dataset.lfgo,res:null,err:''};show('life');scrollTo({top:0});return}
  const swa=ev.target.closest('[data-swalt]');if(swa){ev.preventDefault();swMode='mac';swSel=swa.dataset.swalt;const ml=(nutri(dayDraft.date).meals[dayDraft.type]||[])[+swSel];if(ml){const m=macros(ml[1]);swM={p:String(Math.round(m.p)),c:String(Math.round(m.c)),g:String(Math.round(m.g))}}const c=$('#sw-mode').closest('.card');c.outerHTML=swapCard(dayDraft.type);$('#sw-mode').closest('.card').scrollIntoView({behavior:'smooth',block:'start'});return}
  const swi=ev.target.closest('[data-swi]');if(swi){swTxt=swi.dataset.swi.split(/\s+o\s+(?=\d)/i)[0];$('#sw-in').value=swTxt;$('#sw-out').innerHTML=swapHTML(swTxt);return}
  if(ev.target.id==='ins-add'){dayDraft._t=1;const pl=prot().items.find(y=>/insulina/i.test(y[0]));dayDraft.ins.push({h:new Date().toTimeString().slice(0,5),t:'Rápida',u:pl?String(num((pl[1].match(/[\d.,]+/)||[])[0])??''):''});renderDay();return}
@@ -1492,11 +1500,11 @@ function renderHeader(){draftPill();
 }
 
 /* ---------- navegación ---------- */
-let tab='log';const TABS=['log','clientes','pagos','day','prog','fotos','weeks','hist','plan'];
+let tab='log';const TABS=['log','clientes','pagos','day','life','prog','fotos','weeks','hist','plan'];
 function show(t){if(tab==='plan'&&t!=='plan'&&dirty){ask('Tienes cambios del plan sin guardar. ¿Salir y descartarlos?',()=>{dirty=false;ed=null;show(t)},'Descartar');return}
  tab=t;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));for(const v of TABS)$('#v-'+v).hidden=v!==t;
  try{window.history.replaceState(null,'','#'+t)}catch(e){}PG.ed=null;PG.edT=false;renderTab()}
-function renderTab(){if(tab==='log')renderLog();else if(tab==='clientes')renderClientes();else if(tab==='day')renderDay();else if(tab==='prog'){renderProg();renderHealth()}else if(tab==='fotos')renderFotos();else if(tab==='weeks')renderWeeks();else if(tab==='hist')renderHist();else if(tab==='pagos'){if(!PG.ed&&!PG.edT)renderPagos()}else renderPlan()}
+function renderTab(){if(tab==='log')renderLog();else if(tab==='clientes')renderClientes();else if(tab==='day')renderDay();else if(tab==='life')renderLife();else if(tab==='prog'){renderProg();renderHealth()}else if(tab==='fotos')renderFotos();else if(tab==='weeks')renderWeeks();else if(tab==='hist')renderHist();else if(tab==='pagos'){if(!PG.ed&&!PG.edT)renderPagos()}else renderPlan()}
 document.querySelector('nav').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b)show(b.dataset.t)});
 function refresh(){HC={};EX=exIndex();renderHeader();if(tab==='log')renderLog();else if(tab==='plan'){if(!dirty){ed=null;renderPlan()}}else renderTab()}
 const ro=new ResizeObserver(()=>{if(tab==='prog'&&S.cfg){drawEx();renderProg();renderHealth()}});ro.observe($('#v-prog'));
@@ -1620,7 +1628,7 @@ let pulling=false;
 async function pull(first){
  if(!sb||!uid||pulling)return;pulling=true;
  try{await flushQ();const u0=uid,q0=qGet(),sent0=qLog.length,all=[];for(let f=0;;f+=1000){const{data,error}=await sb.from('docs').select('col,id,data').eq('user_id',uid).range(f,f+999);if(error)throw error;all.push(...data);if(data.length<1000)break}
-  const n={sessions:{},body:{},days:{},labs:{},photos:{},intake:{}};let cfg=null;for(const r of all){if(r.col==='config'&&r.id==='main')cfg=r.data;else if(n[r.col])n[r.col][r.id]=r.data}
+  const n={sessions:{},body:{},days:{},labs:{},photos:{},intake:{},recetas:{}};let cfg=null;for(const r of all){if(r.col==='config'&&r.id==='main')cfg=r.data;else if(n[r.col])n[r.col][r.id]=r.data}
   if(u0!==uid){pulling=false;return pull(first)}
   const pend=[...q0,...qLog.slice(sent0),...qGet()];qApply(n,pend);for(const o of pend)if(o.u===uid&&o.c==='config'&&o.i==='main'&&o.op==='put')cfg=o.d;
   Object.assign(S,n);
@@ -1648,7 +1656,7 @@ async function start2(user){
  profile=p||{id:user.id,name:user.email,role:'athlete'};
  await loadAthletes();if(tab==='pagos'&&!chCoach())show('log');
  const last=localStorage.getItem(LS+'_who');await switchTo(profile.role==='coach'&&last&&athletes.some(a=>a.id===last)&&!location.search.includes('reloj')?last:user.id);
- await inkStart();
+ lfInit();await inkStart();
  await watchImport();
  setTimeout(fatAlert,1200);setTimeout(chkAlert,1500);pgLoad().then(()=>setTimeout(pgAlert,1800));
  chSeenLoad();chLoad().then(()=>{chSub();const q=new URLSearchParams(location.search);if(q.has('chat')){window.history.replaceState(null,'',location.pathname);if(CH.ok)chOpenTo(q.get('chat'))}setTimeout(pgClient,1700);if(chPushState()==='on')chPushOn(true)});
@@ -2047,6 +2055,102 @@ $('#v-clientes').addEventListener('click',async ev=>{const c=ev.target.closest('
  if(navigator.share){try{await navigator.share({text:invTxt(sin)})}catch(e){}}else window.open('https://wa.me/?text='+encodeURIComponent(invTxt(sin)),'_blank','noopener')});
 addEventListener('keydown',ev=>{if(ev.key==='Escape'&&fiId&&$('#lb').hidden)fiClose()});
 async function inkStart(){$('#nav-cl').hidden=!isCoach();if(isCoach()){await loadIntakes();return}await inkSkipSave();if(mode==='db'&&inkPending())inkOpen()}
+
+/* ---------- Lifestyle: recetas con IA hechas con la dieta pautada ----------
+   docs col 'recetas': id 'prefs' = {alerg,nogusta,consent:{at,txt}}; el resto son recetas guardadas.
+   La IA solo elige entre las opciones de cada alimento: las cantidades salen siempre de la dieta. */
+const LF_CONSENT='Acepto que los alimentos de la comida que elija, mis alergias, lo que no me gusta y lo que escriba aquí se envíen a la IA de Anthropic (Estados Unidos) para crear la receta. Para la foto, a Cloudflare solo le llega la descripción del plato. No se envían mi nombre, mis fotos ni mis demás datos. Anthropic puede conservar la petición unos 30 días.';
+const LF_EST=['Rápida','Para llevar','Freidora de aire','Horno','Fría','Dulce'];
+/* suplementos y medicación: no se cocinan ni se envían a la IA */
+const LF_NO=/creatina|citrulina|beta.?alanina|insulina|\bmap\b|\beaas?\b|bcaa|\bui\b|\b\d*\s*mc?g\b|electrolit|omega|vitamin|magnesio|cafeina|enzima|probiotic|glutamina|berberina|ciclodextrina|glicerol|capsula|pastilla|comprimido|^(\d+\S*\s+)?(ml|l|litros?)?\s*(de\s+)?agua\b/;
+let LF={ok:null,st:null,type:null,meal:0,est:'',nota:'',busy:0,res:null,err:'',pref:false,seen:[],h:0,uid:null};
+const lfPrefs=()=>S.recetas.prefs||{};
+const lfSaved=()=>Object.entries(S.recetas).filter(([k])=>k!=='prefs').map(([id,r])=>({...r,id})).sort((a,b)=>(a.at||'')<(b.at||'')?1:-1);
+/* "150 gr pollo/pavo o 200 gr merluza" -> ["150 gr pollo","150 gr pavo","200 gr merluza"] */
+function lfOpts(item){const out=[];for(const part of String(item).trim().split(/\s+o\s+(?=(?:hasta\s+)?\d)/i)){const m=part.match(/^((?:hasta\s+)?\d+(?:[.,]\d+)?(?:\s*-\s*\d+(?:[.,]\d+)?)?\s*(?:kg|gr|g|ml|uds?|unidades?)?\.?\s+(?:de\s+)?)(.+)$/i);const q=m?m[1]:'',name=m?m[2]:part;
+  const h=name.replace(/\([^)]*\)/g,x=>x.replace(/[^()]/g,'\u0001'));const cut=[];let last=0;const rx=/\s+o\s+|\s*\/\s*(?=[a-záéíóúñ])/gi;let x;while(x=rx.exec(h)){cut.push(name.slice(last,x.index));last=x.index+x[0].length}cut.push(name.slice(last));
+  for(const c of cut)if(c.trim())out.push((q+c.trim()).trim())}return out.length?out:[String(item).trim()]}
+const lfFood=it=>!LF_NO.test(nrm(it));
+const lfMeals=()=>nutri().meals[LF.type]||[];
+async function lfCall(body){for(const n of ['recetas','Recetas']){const{data,error}=await sb.functions.invoke(n,{body});if(!error)return data||{error:'ia'};const c=error.context;if(c&&c.status===404)continue;if(c&&typeof c.json==='function'){try{const j=await c.json();if(j&&j.error)return j}catch(e){}}return{error:c&&c.status?'interno':'red'}}return{error:'nofn'}}
+const lfKey=()=>LS+'_life_'+me.id;
+/* apagada (sin función o sin clave) solo la ve el coach, con el botón de copiar; los clientes la ven al activarla */
+const lfOn=()=>!!me&&(isCoach()||!!LF.ok);
+function lfNav(){const on=lfOn();$('#t-life').hidden=!on;if(!on&&tab==='life')show('log')}
+async function lfInit(){if(!sb||!me)return;try{LF.ok=localStorage.getItem(lfKey())==='1'}catch(e){}lfNav();const r=await lfCall({accion:'estado'});if(r.error==='red')return;LF.st=r;LF.ok=!!r.listo;try{localStorage.setItem(lfKey(),LF.ok?'1':'0')}catch(e){}lfNav();if(tab==='life'&&!typing())renderLife()}
+const lfWarn=`<div class="lf-w" role="note"><b>⚠️ Si compites, lee esto</b><p>Las recetas son solo para off-season y en contadas ocasiones. En preparación no se usan: sigue tu dieta tal cual está pautada, con sus alimentos y sin cambios. Si tienes dudas, pregúntame antes.</p></div>`;
+const LF_ERR={dia:'Has llegado al máximo de recetas de hoy. Mañana puedes crear más.',mes:'Se ha llegado al máximo de recetas de este mes entre todo el equipo.',red:'No hay conexión. Prueba otra vez cuando tengas internet.',ia:'La IA no ha podido responder. Prueba otra vez en un momento.',vacio:'No ha salido ninguna receta que respete tu dieta y tus alergias. Prueba con otro estilo u otra comida.',acceso:'Tu cuenta no tiene acceso ahora mismo. Escríbeme por el chat.',sesion:'Tu sesión ha caducado. Cierra la app y vuelve a entrar.',permiso:'Falta el permiso para enviar tus datos a la IA.',alergias:'Rellena primero tus alergias.',interno:'Algo ha fallado. Prueba otra vez en un momento.'};
+const LF_ERRC={nofn:'Falta crear la función «recetas» en Supabase.',sql:'Falta pegar el SQL de recetas en Supabase.',clave:'La clave de la IA falta o no es válida. Revisa el secreto ANTHROPIC_API_KEY en Supabase.',saldo:'Se ha acabado el saldo de la IA. Recárgalo en la consola de Anthropic.'};
+const lfErr=e=>LF_ERR[e]||(isCoach()&&LF_ERRC[e])||'Las recetas no están disponibles ahora mismo. Avisa a tu coach.';
+/* muestra fija para el coach mientras la IA está apagada: no sale de su dieta ni gasta nada */
+const LF_DEMO=[{t:'Arroz meloso de pollo al pimentón',pic:'ejemplos/receta-1.jpg',min:30,ing:['150 gr pollo','100 gr arroz','10 gr aove','200 gr vegetales'],ex:['ajo','pimentón','cúrcuma','sal','agua'],steps:['Corta el pollo en dados y dóralo en el aceite con el ajo picado.','Añade los vegetales en trozos pequeños y saltéalos 4 minutos.','Incorpora el arroz, el pimentón y la cúrcuma y remueve 1 minuto sin que se queme.','Cubre con 350 ml de agua, sala y cuece 18 minutos a fuego medio.','Reposa 3 minutos tapado antes de servir.'],tip:'Si es para táper, déjalo un poco más caldoso: el arroz sigue absorbiendo agua.'},
+ {t:'Merluza al horno con patatas al limón',pic:'ejemplos/receta-2.jpg',min:40,ing:['200 gr merluza','350 gr patata','10 gr aove','200 gr vegetales'],ex:['zumo de limón','perejil','ajo en polvo','pimienta','sal'],steps:['Corta la patata en rodajas finas y mézclala con el aceite, la sal y el ajo en polvo.','Hornéala con los vegetales 25 minutos a 200 °C.','Pon la merluza encima con el limón y la pimienta y hornea 10 minutos más, hasta que se separe en lascas.','Termina con el perejil picado.'],tip:'Seca bien la merluza con papel antes de hornearla para que no suelte agua.'},
+ {t:'Wok de pavo con arroz especiado',pic:'ejemplos/receta-3.jpg',min:20,ing:['150 gr pavo','100 gr arroz','10 gr aove','200 gr vegetales'],ex:['jengibre','curry','vinagre','sal','agua'],steps:['Cuece el arroz en agua con sal, escúrrelo y enfríalo un momento.','Saltea el pavo en tiras con el aceite a fuego fuerte hasta que esté hecho por dentro.','Añade los vegetales en tiras, el jengibre y el curry y saltea 4 minutos.','Mezcla con el arroz y un chorrito de vinagre y dale 1 minuto más.'],tip:'Con el arroz cocido del día anterior y guardado en la nevera queda más suelto.'}].map(x=>({...x,type:'high',mealN:'Comida de ejemplo',demo:1}));
+function lfCard(r,i){const m=macros(r.ing);const cur=(nutri().meals[r.type]||[]).flatMap(([,it])=>it).flatMap(lfOpts).map(nrm);const old=r.id&&r.ing.some(x=>!cur.includes(nrm(x)));
+ const pic=r.img?phImg(r.img,'Foto orientativa: '+r.t):r.pic?`<img src="${esc(r.pic)}" alt="${esc('Foto orientativa: '+r.t)}" loading="lazy">`:'';
+ return`<article class="card lf-r">${pic?`<figure class="lf-p">${pic}<figcaption>Imagen creada con IA, orientativa. Tu plato puede quedar distinto.</figcaption></figure>`:''}<h3>${esc(r.t)}</h3><p class="sub">${f0(r.min)} min · ${esc(r.mealN)} · ${esc(TYPES[r.type]||'')} day</p>${m.miss.length?'':macChips(m)}
+ ${old?'<div class="al" style="border-color:#facc15;background:#facc1526"><b>Tu dieta ha cambiado</b><span>Esta receta usa alimentos o cantidades que ya no están en tu dieta de este día. Crea una nueva.</span></div>':''}
+ <h4>Lo pautado</h4><ul>${r.ing.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${r.ex.length?`<p class="sub">Para dar sabor: ${esc(r.ex.join(', '))}.</p>`:''}
+ ${r.out&&r.out.length?`<p class="mwarn">Esta receta no incluye: ${esc(r.out.join(', '))}. Tómalo aparte salvo que te dé alergia.</p>`:''}
+ <h4>Cómo se hace</h4><ol>${r.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>${r.tip?`<p class="note">💡 ${esc(r.tip)}</p>`:''}
+ <div class="row" style="margin-top:12px">${r.demo?'<span class="clt n">Ejemplo</span>':r.id?`<button class="btn d" data-lfdel="${esc(r.id)}">Quitar de guardadas</button>`:`<button class="btn${r.saved?' s':''}" data-lfsave="${i}"${r.saved?' disabled':''}>${r.saved?'Guardada':'Guardar receta'}</button>`}</div></article>`}
+function lfPrefHTML(){const p=lfPrefs(),q=(S.intake.main||{}).a||{},d=LF.pd||{alerg:p.alerg??q.alerg??'',nogusta:p.nogusta??q.nogusta??'',ok:!!p.consent};LF.pd=d;
+ return`<div class="card"><h2>Antes de empezar</h2><p class="sub">Es para que las recetas no lleven nada que te siente mal.</p><form id="lf-pf">
+ <div class="iq"><label for="lf-al">Alergias o intolerancias</label><textarea id="lf-al" rows="2" maxlength="400" required placeholder="Frutos secos, lactosa…">${esc(d.alerg)}</textarea><div class="ich"><button type="button" id="lf-none">Ninguna</button></div></div>
+ <div class="iq"><label for="lf-ng">Alimentos que no te gustan</label><textarea id="lf-ng" rows="2" maxlength="300" placeholder="Opcional">${esc(d.nogusta)}</textarea></div>
+ ${LF.ok?`<label class="icons"><input type="checkbox" id="lf-ok"${d.ok?' checked':''}><span>${esc(LF_CONSENT)}</span></label>`:''}
+ <div class="row" style="margin-top:14px"><button class="btn" type="submit">Guardar</button>${LF.pref?'<button class="btn s" type="button" id="lf-pc">Cancelar</button>':''}${p.consent?'<button class="btn d" type="button" id="lf-rv">Retirar el permiso</button>':''}</div></form></div>`}
+function renderLife(){const el=$('#v-life');if(!lfOn()){el.innerHTML='';return}
+ if(LF.uid!==uid){LF={...LF,uid,type:null,meal:0,res:null,err:'',pref:false,pd:null,seen:[]}}
+ if(!LF.type||!TYPES[LF.type]){LF.type=suggestType(today());LF.meal=0}
+ const own=uid===me.id,p=lfPrefs(),st=LF.st;let b=`<h2 class="lf-h">Lifestyle</h2><p class="sub">Recetas hechas con los alimentos y las cantidades de ${own?'tu dieta':'su dieta'}.</p>${lfWarn}`;
+ const ia=LF.ok,ready=ia?!!p.consent:!!p.alerg;
+ if(!own&&!ready)b+=`<div class="card"><p>Este cliente todavía no ha confirmado sus alergias${ia?' ni ha dado permiso para usar la IA':''}. Lo hace desde su app, en esta misma pestaña.</p></div>`;
+ else if(own&&(!ready||LF.pref))b+=lfPrefHTML();
+ else{const M=lfMeals();if(LF.meal>=M.length)LF.meal=0;const it=M.length?M[LF.meal][1]:[],food=it.filter(lfFood),no=it.filter(x=>!lfFood(x));
+  b+=`<div class="card"><div class="lf-l">Día</div><div class="chips">${Object.keys(TYPES).map(t=>`<button class="chip" data-lft="${t}" aria-pressed="${LF.type===t}">${TYPES[t]} day</button>`).join('')}</div>
+  ${M.length?`<div class="lf-l">Comida</div><div class="chips">${M.map(([n],i)=>`<button class="chip" data-lfm="${i}" aria-pressed="${LF.meal===i}">${esc(n)}</button>`).join('')}</div>
+  <div class="note">${food.length?food.map(x=>esc(lfOpts(x).join(' o '))).join('<br>'):'Esta comida no lleva alimentos para cocinar.'}${no.length?`<br><small>No entra en la receta: ${esc(no.join(', '))}</small>`:''}</div>
+  <div class="lf-l">Cómo la quieres</div><div class="chips">${LF_EST.map(x=>`<button class="chip" data-lfe="${x}" aria-pressed="${LF.est===x}">${x}</button>`).join('')}</div>
+  <label class="f">Algo más (opcional)<input id="lf-nt" maxlength="200" value="${esc(LF.nota)}" placeholder="p. ej. que se coma con cuchara"></label>
+  <div class="row" style="margin-top:14px">${ia?`<button class="btn" id="lf-go"${LF.busy||!food.length?' disabled':''}>${LF.busy?'Cocinando ideas…':LF.res?'Crear otras 3':'Crear 3 recetas'}</button>`:`<button class="btn" id="lf-cp"${food.length?'':' disabled'}>Copiar para mi IA</button>`}</div>${ia?'':`<p class="sub" style="margin-top:8px">Copia tu comida con las instrucciones. Luego ábrela en la IA que uses (Claude, ChatGPT, Gemini…), pega y te da 3 recetas. Comprueba siempre las cantidades: las buenas son las de tu dieta.</p>`}
+  ${LF.busy?'<p class="sub" style="margin-top:8px" role="status">Puede tardar un minuto o dos. No cierres la app.</p>':ia&&st&&st.quedan!=null?`<p class="sub" style="margin-top:8px">${st.quedan===1?'Te queda 1 vez':`Te quedan ${st.quedan} veces`} hoy.${isCoach()?` Este mes: ${st.mes} de ${st.topeMes} entre todos.`:''}</p>`:''}${isCoach()&&!ia&&st?`<details class="nt"><summary>Las recetas dentro de la app están apagadas</summary><p>${esc(lfErr(st.error||'clave'))} Mientras tanto esta pestaña solo la ves tú. Cuando esté activada, les aparece a tus clientes.</p><button class="btn s" id="lf-re">Comprobar otra vez</button></details>`:''}`:'<p class="empty">No hay comidas pautadas para este día.</p>'}
+  ${LF.err?`<p class="mwarn" role="alert" style="font-size:14px">${esc(LF.err)}</p>`:''}</div>`;
+  if(LF.res)b+=(LF.aviso?`<div class="al" style="border-color:#facc15;background:#facc1526"><b>Aviso</b><span>${esc(LF.aviso)}</span></div>`:'')+`<p class="note" style="margin-top:12px">Las recetas las escribe una IA y puede equivocarse. Si tienes alergias, revisa siempre los ingredientes y las etiquetas. Las cantidades son las de tu dieta, en crudo.</p><div id="lf-res">${LF.res.map(lfCard).join('')}</div>`;
+  if(isCoach()&&!ia)b+=`<div class="card"><h2>Así quedará con la IA</h2><p class="sub">Tres recetas de muestra, con su foto, para una comida con pollo, pavo o merluza, arroz o patata, aceite y vegetales. No salen de tu dieta y solo las ves tú.</p><button class="btn s" id="lf-dm" aria-expanded="${!!LF.demo}">${LF.demo?'Ocultar el ejemplo':'Ver un ejemplo'}</button></div>${LF.demo?`<div id="lf-demo">${LF_DEMO.map(lfCard).join('')}</div>`:''}`;
+  const s=lfSaved();if(ia||s.length)b+=`<h2 class="lf-h" style="margin-top:22px;font-size:22px">Guardadas</h2>${s.length?s.map(r=>`<details class="lf-d"><summary><b>${esc(r.t)}</b><small>${esc(r.mealN)} · ${esc(TYPES[r.type]||'')} day · ${f0(r.min)} min</small></summary>${lfCard(r)}</details>`).join(''):'<p class="empty">Aquí aparecen las recetas que guardes.</p>'}`;
+  if(own)b+=`<div class="card"><p class="sub" style="margin:0 0 10px">Alergias: ${esc(p.alerg)}${p.nogusta?' · No te gusta: '+esc(p.nogusta):''}</p><button class="btn s" id="lf-ed">Cambiar alergias y gustos</button></div>`}
+ el.innerHTML=b;phFill(el)}
+async function lfGo(){if(LF.busy)return;const u=uid,M=lfMeals()[LF.meal];if(!M)return;if(!navigator.onLine){LF.err=LF_ERR.red;renderLife();return}
+ const items=M[1].filter(lfFood),ops=items.map(lfOpts),type=LF.type,mealN=M[0];LF.busy=1;LF.err='';renderLife();
+ let r;try{await qChain;r=await lfCall({accion:'crear',para:u,comida:mealN,items:ops,estilo:LF.est,nota:LF.nota,vistas:LF.seen})}catch(e){r={error:'red'}}
+ LF.busy=0;if(r.quedan!=null&&LF.st)LF.st={...LF.st,quedan:r.quedan,mes:(LF.st.mes||0)+1};
+ if(u!==uid){if(tab==='life')renderLife();return}
+ const res=(r.recetas||[]).map(x=>({t:x.titulo,min:x.minutos,type,mealN,ing:x.usa.map(o=>(ops[o.alimento-1]||[])[o.opcion-1]).filter(Boolean),out:items.filter((_,i)=>!x.usa.some(o=>o.alimento===i+1)),ex:x.extras||[],steps:x.pasos||[],tip:x.consejo||'',pic:/^[A-Za-z0-9+/=]{200,}$/.test(x.img||'')?'data:image/'+(x.img.startsWith('iVBOR')?'png':x.img.startsWith('UklGR')?'webp':'jpeg')+';base64,'+x.img:''})).filter(x=>x.ing.length);
+ if(r.error||!res.length){LF.err=lfErr(r.error||'ia')+(r.aviso?' '+r.aviso:'');if(r.error==='dia'&&LF.st)LF.st.quedan=0}
+ else{LF.res=res;LF.aviso=r.aviso||'';LF.seen=[...LF.seen,...res.map(x=>x.t)].slice(-12)}
+ if(tab==='life'){renderLife();if(!LF.err){const e=$('#lf-res');if(e)e.scrollIntoView({behavior:'smooth',block:'start'})}}}
+function lfPrompt(M){const p=lfPrefs(),it=M[1].filter(lfFood);return`Dame 3 recetas distintas para esta comida de mi dieta. La dieta está pautada por mi entrenador, así que sigue estas reglas:
+
+- Usa solo estos alimentos y exactamente estas cantidades (pesos en crudo). Si hay varias opciones, elige una:
+${it.map(x=>'  · '+lfOpts(x).join(' o ')).join('\n')}
+- No añadas aceite, mantequilla, harina, queso, azúcar, salsas ni ningún otro alimento que no esté en la lista. Solo puedes añadir agua, sal, especias, hierbas, ajo, vinagre, limón o edulcorante.
+- Alergias o intolerancias: ${p.alerg}. No uses nada que las contenga, ni trazas ni condimentos. Si un alimento de la lista choca con ellas, no lo uses y avísame.
+${p.nogusta?`- No me gusta: ${p.nogusta}. Evítalo si hay otra opción.\n`:''}${LF.est?`- La quiero así: ${LF.est.toLowerCase()}.\n`:''}${LF.nota.trim()?`- Además: ${LF.nota.trim()}\n`:''}
+Para cada receta: título, minutos, ingredientes con sus cantidades y de 3 a 6 pasos cortos. No cambies las cantidades ni calcules otras.`}
+async function lfSavePrefs(d){S.recetas.prefs=d;lsSave();return put('recetas/prefs',d)}
+$('#v-life').addEventListener('input',ev=>{if(ev.target.id==='lf-nt')LF.nota=ev.target.value;else if(LF.pd&&ev.target.id==='lf-al')LF.pd.alerg=ev.target.value;else if(LF.pd&&ev.target.id==='lf-ng')LF.pd.nogusta=ev.target.value;else if(LF.pd&&ev.target.id==='lf-ok')LF.pd.ok=ev.target.checked});
+$('#v-life').addEventListener('submit',async ev=>{ev.preventDefault();const a=$('#lf-al').value.trim();if(!a){toast('Escribe tus alergias o pulsa «Ninguna»');return}if(LF.ok&&!$('#lf-ok').checked){toast('Marca la casilla para poder usar la IA');return}
+ const p=lfPrefs(),ok=await lfSavePrefs({alerg:a,nogusta:$('#lf-ng').value.trim(),...(LF.ok?{consent:p.consent&&p.consent.txt===LF_CONSENT?p.consent:{at:new Date().toISOString(),txt:LF_CONSENT}}:p.consent?{consent:p.consent}:{})});LF.pref=false;LF.pd=null;renderLife();if(ok)toast('Guardado')});
+$('#v-life').addEventListener('click',async ev=>{const t=ev.target.closest('button');if(!t)return;const d=t.dataset;
+ if(d.lft){LF.type=d.lft;LF.meal=0;LF.res=null;LF.err='';renderLife()}else if(d.lfm){LF.meal=+d.lfm;LF.res=null;LF.err='';renderLife()}else if(d.lfe){LF.est=LF.est===d.lfe?'':d.lfe;renderLife()}
+ else if(t.id==='lf-go')lfGo();else if(t.id==='lf-dm'){LF.demo=!LF.demo;renderLife();if(LF.demo)$('#lf-demo').scrollIntoView({behavior:'smooth',block:'start'})}else if(t.id==='lf-cp')clip(lfPrompt(lfMeals()[LF.meal]),'Copiado. Ahora pégalo en tu IA');else if(t.id==='lf-re'){t.disabled=true;await lfInit();renderLife()}else if(t.id==='lf-ed'){LF.pref=true;LF.pd=null;renderLife();scrollTo({top:$('#v-life').offsetTop})}else if(t.id==='lf-pc'){LF.pref=false;LF.pd=null;renderLife()}
+ else if(t.id==='lf-none'){$('#lf-al').value='Ninguna';if(LF.pd)LF.pd.alerg='Ninguna'}
+ else if(t.id==='lf-rv')ask('¿Retirar el permiso? No podrás crear recetas nuevas hasta que lo vuelvas a dar. Las guardadas se quedan.',async()=>{const p={...lfPrefs()};delete p.consent;await lfSavePrefs(p);LF.pref=false;LF.pd=null;LF.res=null;renderLife()},'Retirar');
+ else if(d.lfsave){const r=LF.res[+d.lfsave],u=uid;if(r.saved)return;r.saved=true;const o={...r,at:new Date().toISOString()},id=newId('r');delete o.saved;delete o.pic;const y=scrollY;t.disabled=true;t.textContent='Guardando…';
+  if(r.pic){const path=`${u}/rec_${id}.jpg`;try{const bl=await shrink(await(await fetch(r.pic)).blob());const{error}=await sb.storage.from(BKT).upload(path,bl,{contentType:'image/jpeg',upsert:false});if(error)throw error;o.img=path}catch(e){toast('La receta se guarda sin la foto')}}
+  const here=u===uid;if(here){S.recetas[id]=o;lsSave();if(tab==='life'){renderLife();scrollTo({top:y})}}if(await op({op:'put',u,c:'recetas',i:id,d:o})&&(o.img||!r.pic))toast('Receta guardada')}
+ else if(d.lfdel)ask('¿Quitar esta receta de guardadas?',async()=>{const p=(S.recetas[d.lfdel]||{}).img;delete S.recetas[d.lfdel];lsSave();renderLife();await op({op:'del',u:uid,c:'recetas',i:d.lfdel});if(p)sb.storage.from(BKT).remove([p]).catch(()=>{})},'Quitar')});
 
 /* arranque */
 $('#date').value=cur.date;
