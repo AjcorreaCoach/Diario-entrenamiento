@@ -450,8 +450,16 @@ const qSet=q=>{try{localStorage.setItem(LS+'_q',JSON.stringify(q))}catch(e){}};
 async function send(o){
  if(o.op==='del'){const{error}=await sb.from('docs').delete().match({user_id:o.u,col:o.c,id:o.i});return!error}
  const{error}=await sb.from('docs').upsert({user_id:o.u,col:o.c,id:o.i,data:o.d,updated_at:new Date().toISOString()});return!error}
-async function flushQ(){if(!sb||!navigator.onLine)return;let q=qGet();if(!q.length)return;const left=[];for(const o of q){try{if(!(await send(o)))left.push(o)}catch(e){left.push(o)}}qSet(left);if(!left.length)toast('Cambios sin conexión sincronizados')}
-async function op(o){if(!sb){return true}try{if(navigator.onLine&&await send(o))return true}catch(e){}const q=qGet().filter(x=>!(x.u===o.u&&x.c===o.c&&x.i===o.i));q.push(o);qSet(q);toast('Sin conexión: se guardará en la nube al volver');return false}
+// Cada cambio entra en la cola antes de enviarse y solo sale cuando la nube lo confirma: si la app se cierra a medias, no se pierde.
+const qSame=(x,o)=>x.u===o.u&&x.c===o.c&&x.i===o.i;
+const qDone=o=>qSet(qGet().filter(x=>!(qSame(x,o)&&x.k===o.k)));
+const qHas=o=>qGet().some(x=>qSame(x,o)&&x.k===o.k);
+let qChain=Promise.resolve();const qLog=[];
+const qSend=o=>{const p=qChain.then(async()=>{if(!qHas(o))return true;try{if(navigator.onLine&&await Promise.race([send(o),new Promise(r=>setTimeout(r,15000,false))])){qDone(o);return true}}catch(e){}return false});qChain=p;return p};
+async function flushQ(){if(!sb||!navigator.onLine)return;const q=qGet();if(!q.length)return;for(const o of q)await qSend(o);if(!qGet().length)toast('Cambios pendientes sincronizados')}
+async function op(o){if(!sb){return true}o={...o,k:newId('q')};qLog.push(o);qSet([...qGet().filter(x=>!qSame(x,o)),o]);if(await qSend(o))return true;toast('Sin conexión: se guardará en la nube al volver');return false}
+// Lo que aún no ha subido manda sobre lo que devuelve la nube.
+function qApply(n,ops){for(const o of ops)if(o.u===uid&&n[o.c]){if(o.op==='del')delete n[o.c][o.i];else n[o.c][o.i]=o.d}}
 const put=(path,obj)=>{const[c,i]=path.split('/');return op({op:'put',u:uid,c,i,d:obj})};
 async function saveSession(id,obj){S.sessions[id]=obj;lsSave();return put('sessions/'+id,obj)}
 async function saveBody(id,obj){S.body[id]=obj;lsSave();return put('body/'+id,obj)}
@@ -598,9 +606,9 @@ $('#tot').addEventListener('click',async ev=>{if(ev.target.id!=='save')return;
   if(sets.length||(d.adj||'').trim()){out.ex[e.id]={n:e.n,m:e.m,sets};if((d.adj||'').trim())out.ex[e.id].adj=d.adj.trim();n+=sets.length}}
  if(!n){toast('Apunta al menos una serie');return}
  ev.target.disabled=true;
- await saveSession(sid(),out);if(bw)await saveBody(cur.date,{date:cur.date,kg:bw});
+ const up=await saveSession(sid(),out);if(bw)await saveBody(cur.date,{date:cur.date,kg:bw});
  try{localStorage.removeItem(LS+'_draft')}catch(e){}
- toast('Sesión guardada');hype('Well done!','Sesión guardada · '+(out.dayN||''),true);refresh();scrollTo({top:0});
+ toast(up?'Sesión guardada':'Sesión guardada en este dispositivo. Se subirá a la nube al volver la conexión');hype('Well done!','Sesión guardada · '+(out.dayN||''),true);refresh();scrollTo({top:0});
 });
 
 /* ---------- gráficas ---------- */
@@ -1593,8 +1601,10 @@ function after(first){lsSave();HC={};EX=exIndex();dayDraft=dayDraft&&dayDraft._t
 let pulling=false;
 async function pull(first){
  if(!sb||!uid||pulling)return;pulling=true;
- try{await flushQ();const all=[];for(let f=0;;f+=1000){const{data,error}=await sb.from('docs').select('col,id,data').eq('user_id',uid).range(f,f+999);if(error)throw error;all.push(...data);if(data.length<1000)break}
+ try{await flushQ();const u0=uid,q0=qGet(),sent0=qLog.length,all=[];for(let f=0;;f+=1000){const{data,error}=await sb.from('docs').select('col,id,data').eq('user_id',uid).range(f,f+999);if(error)throw error;all.push(...data);if(data.length<1000)break}
   const n={sessions:{},body:{},days:{},labs:{},photos:{},intake:{}};let cfg=null;for(const r of all){if(r.col==='config'&&r.id==='main')cfg=r.data;else if(n[r.col])n[r.col][r.id]=r.data}
+  if(u0!==uid){pulling=false;return pull(first)}
+  const pend=[...q0,...qLog.slice(sent0),...qGet()];qApply(n,pend);for(const o of pend)if(o.u===uid&&o.c==='config'&&o.i==='main'&&o.op==='put')cfg=o.d;
   Object.assign(S,n);
   if(cfg&&Array.isArray(cfg.blocks)&&cfg.blocks.length)S.cfg=cfg;else{S.cfg=S.cfg||defCfg(uid===me.id&&profile&&profile.role==='coach');}
   if(me&&uid===me.id&&renameEx(S.cfg))await saveCfg(S.cfg);
