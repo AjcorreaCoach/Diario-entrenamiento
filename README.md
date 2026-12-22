@@ -26,3 +26,9 @@ En iPhone los avisos solo funcionan con la app añadida a la pantalla de inicio 
 Pestaña «Clientes» (solo coach): invita con un enlace (`?alta=1`), muestra quién ha rellenado el cuestionario y abre su ficha.
 Las preguntas están en la constante `INK` de `index.html`. Se guarda en `docs` (col `intake`) y las fotos en el bucket `progreso`: no hace falta SQL nuevo.
 Las cuentas creadas desde `INK_FROM` ven el cuestionario al entrar; a las anteriores se lo pide el coach desde su ficha.
+
+## Pagos
+Pestaña «Pagos», solo para el coach: tarifa y próximo pago de cada cliente, aviso al abrir la app unos días antes, recordatorio por el chat e historial.
+Se guarda en los datos del propio coach (`docs`, col `pagos`), así que los atletas no pueden leerlo. 
+Avisos automáticos al cliente: pega `pagos.sql` en Supabase > SQL Editor y pulsa Run, y vuelve a desplegar `chat-push` con el código actualizado para que también suene el móvil.
+Cada mañana la base de datos escribe al cliente por el chat unos días antes del pago y el mismo día.
