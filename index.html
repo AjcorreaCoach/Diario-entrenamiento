@@ -207,6 +207,15 @@ td.n{white-space:nowrap}
 .clt{font:700 12px Outfit,sans-serif;border-radius:999px;padding:4px 10px;flex:none;align-self:center;border:1px solid var(--line);color:var(--mut)}.clt.n{background:linear-gradient(135deg,#c4b5fd,#a78bfa);color:#170b30;border-color:transparent}.clt.ok{color:var(--up)}
 .clr{width:100%;cursor:pointer}.clr>div{flex:1}.clr .av{flex:none;width:44px;height:44px;border-radius:50%;background:#a78bfa33;color:var(--ord);display:grid;place-items:center;font:700 16px Outfit,sans-serif}
 nav button .nb{display:inline-block;margin-inline-start:6px;min-width:20px;border-radius:10px;background:#a78bfa;color:#170b30;font:700 12px/20px Outfit,sans-serif;padding:0 6px}
+/* biblioteca de ejercicios */
+.bv{display:inline-flex;align-items:center;gap:8px;border:1px solid #a78bfa66;background:#a78bfa1f;color:var(--ord);border-radius:999px;padding:8px 16px;min-height:44px;font:600 15px Outfit,sans-serif;cursor:pointer;margin:6px 0}
+.bi{display:grid;grid-template-columns:96px minmax(0,1fr);gap:6px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.bi:last-child{border:0}
+.bi h3{font-size:17px;line-height:1.2;overflow-wrap:anywhere}.bi small{color:var(--mut);font-size:13px}.bi .row{grid-column:1/-1;gap:8px}.bi .btn{font-size:15px;padding:8px 14px}
+.bth{position:relative;width:96px;aspect-ratio:16/9;border:0;border-radius:10px;overflow:hidden;background:linear-gradient(135deg,#3a2270,#0b0b0c);color:#fff;display:grid;place-items:center;padding:0;font-size:20px}button.bth{cursor:pointer}.bth img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.bth i{position:relative;font-style:normal;text-shadow:0 1px 6px #000}.bth.no{background:var(--field);border:1.5px dashed var(--line);color:var(--mut)}
+.bed{border:1px solid #a78bfa66;border-radius:14px;padding:14px;margin:12px 0;display:grid;gap:12px;background:var(--field)}.bed input,.bed select,.bed textarea{width:100%;background:var(--card)}.bed .chips{margin:4px 0 0}
+.bbar{height:10px;border-radius:5px;background:var(--field);overflow:hidden;margin:4px 0 12px}.bbar i{display:block;height:100%;background:linear-gradient(90deg,#8b5cf6,#c4b5fd)}
+.bpl{position:fixed;inset:0;z-index:60;background:#0b0b0cf5;color:#fff;overflow-y:auto;padding:calc(12px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}.bpl>div{max-width:720px;margin:0 auto}.bpl .exh{align-items:center;margin-bottom:12px}.bpl h2{font-size:22px}
+.bpl iframe{display:block;border:0;border-radius:14px;background:#000;width:100%;aspect-ratio:16/9}.bpl iframe.vt{aspect-ratio:9/16;height:min(68vh,640px);width:auto;max-width:100%;margin:0 auto}.bpl p{white-space:pre-wrap;overflow-wrap:anywhere}.bpl h3{margin-top:18px;font-size:17px;color:#c4b5fd}.bpl a{color:#c4b5fd}.bpl .bx{flex:none;background:#fff2;color:#fff;border:0;border-radius:50%;width:44px;height:44px;font-size:20px;cursor:pointer}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -229,6 +238,7 @@ nav button .nb{display:inline-block;margin-inline-start:6px;min-width:20px;borde
    <button role="tab" data-t="log" aria-selected="true">Registrar</button>
    <button role="tab" data-t="clientes" id="nav-cl" aria-selected="false" hidden>Clientes<span class="nb" id="cl-nb" hidden></span></button>
    <button role="tab" data-t="pagos" id="t-pagos" aria-selected="false" hidden>Pagos</button>
+   <button role="tab" data-t="ejer" id="t-ejer" aria-selected="false" hidden>Ejercicios</button>
    <button role="tab" data-t="day" aria-selected="false">Dieta y salud</button>
    <button role="tab" data-t="prog" aria-selected="false">Progreso</button>
    <button role="tab" data-t="fotos" aria-selected="false">Fotos y medidas</button>
@@ -252,6 +262,7 @@ nav button .nb{display:inline-block;margin-inline-start:6px;min-width:20px;borde
   <div class="tot" id="tot"></div>
   <label class="hyp-t"><input type="checkbox" id="hyp-on"> Frases motivadoras al apuntar series</label>
  </section>
+ <section id="v-ejer" hidden></section>
  <section id="v-day" hidden></section>
  <section id="v-prog" hidden>
   <div id="fat-team"></div>
@@ -365,6 +376,7 @@ nav button .nb{display:inline-block;margin-inline-start:6px;min-width:20px;borde
 </main>
 </div>
 <div class="lb" id="lb" hidden role="dialog" aria-label="Foto"><button id="lb-x" aria-label="Cerrar">✕</button><figure><img alt=""><figcaption></figcaption><div class="row" id="lb-act"></div></figure></div>
+<div class="bpl" id="bpl" hidden role="dialog" aria-label="Cómo se hace el ejercicio"></div>
 <button class="cfab" id="chat-fab" hidden aria-label="Mensajes"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3C6.5 3 2 6.9 2 11.7c0 2.4 1.1 4.6 3 6.2L4.2 21.5c-.1.4.3.7.7.5l3.9-1.9c1 .3 2.1.4 3.2.4 5.5 0 10-3.9 10-8.8S17.5 3 12 3z"/></svg><b hidden></b></button>
 <div class="chat" id="chat" hidden role="dialog" aria-label="Mensajes"><div class="ch-h"><button id="ch-x" aria-label="Volver">‹</button><div><b id="ch-t">Mensajes</b><small id="ch-s"></small></div></div><div class="ch-b" id="ch-b"></div><form class="ch-f" id="ch-f" hidden><textarea id="ch-in" rows="1" placeholder="Escribe un mensaje" maxlength="4000" enterkeyhint="send"></textarea><button type="submit" aria-label="Enviar"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12 2-12 2z"/></svg></button></form></div>
 <div class="ink" id="ink" hidden role="dialog" aria-label="Cuestionario inicial"></div><input type="file" accept="image/*" id="ink-file" hidden>
@@ -545,6 +557,7 @@ function renderLog(){
   <div class="exh"><div><h3>${esc(e.n)}</h3><div class="pres">${esc(pres(e))}</div></div><span class="tag">${esc(e.m)}</span></div>
   <div class="last">${prev?`Última vez (${fmtD(prev.s.date)}): <b>${esc(setStr(pset))}</b>`:'Sin registros previos'}</div>
   ${hint?`<div class="hint">${hint}</div>`:''}
+  ${bibBtn(e)}
   ${e.nt?`<details class="nt"><summary>Notas técnicas</summary><p>${esc(e.nt)}</p></details>`:''}
   <div class="sets"><span class="h"></span><span class="h">Kg</span><span class="h">Reps</span><span class="h">RIR</span>
   ${sl.map((x,i)=>{const v=(d.sets||[])[i]||{};const p=pset[i]||{};return `<span class="st ${x.t.startsWith('S')?'':x.t}">${x.t}</span>
@@ -872,11 +885,11 @@ const TPL={
   {id:'fbC',n:'Full body C',ex:[X('fc_prensa','Prensa','Cuádriceps',3,10,12),X('fc_pinc','Press inclinado mancuernas','Pecho',3,8,10),X('fc_jalon','Jalón al pecho','Espalda',3,10,12),X('fc_hip','Hip thrust','Glúteo',3,8,10),X('fc_abd','Crunch abdominal','Abdomen',3,12,15)]}]}};
 function renderPlan(){
  if(!ed)startEdit();
- $('#p-start').value=ed.start;$('#p-total').value=ed.total;
+ bibDl();$('#p-start').value=ed.start;$('#p-total').value=ed.total;
  let w=1;$('#p-blocks').innerHTML=ed.blocks.map((b,i)=>{const t=`<button class="chip" data-b="${i}" aria-pressed="${i===edB}">${esc(b.n)}<small>sem. ${w}-${w+b.w-1}</small></button>`;w+=b.w;return t}).join('');
  const b=ed.blocks[edB];const left=ed.total-ed.blocks.reduce((a,x)=>a+x.w,0);
  $('#p-bctl').innerHTML=`<label class="f">Nombre del bloque<input id="pb-n" value="${esc(b.n)}"></label><label class="f">Semanas<input id="pb-w" type="number" inputmode="numeric" min="1" value="${b.w}" style="width:7em"></label><button class="btn s" id="pb-dup">Nuevo bloque (copiar este)</button><label class="btn s" style="cursor:pointer">Subir PDF de entreno<input type="file" accept="application/pdf,.pdf" id="pe-pdf" hidden></label>${ed.blocks.length>1?'<button class="btn d" id="pb-del">Quitar bloque</button>':''}<span class="sub" style="margin:0">${left>0?`Quedan ${left} semanas sin planificar de las ${ed.total}.`:left<0?`Los bloques suman ${-left} semanas más que la temporada.`:'Temporada completa.'}</span>`;
- $('#p-edit').innerHTML=`<h2>${esc(b.n)}: sesiones y ejercicios</h2><p class="sub">Los días se hacen en este orden y se repiten. Si cambias un ejercicio por otro distinto, quítalo y añade uno nuevo, para que su progreso empiece de cero; si solo ajustas series o reps, edítalo y su historial sigue.</p>`+b.days.map((d,di)=>`<div class="dayh"><input data-p="d.${di}.n" value="${esc(d.n)}" aria-label="Nombre del día"><button class="ib" data-a="dup" data-di="${di}" title="Subir">↑</button><button class="ib" data-a="ddown" data-di="${di}" title="Bajar">↓</button><button class="btn d" data-a="ddel" data-di="${di}">Quitar día</button></div>`+d.ex.map((e,xi)=>{const k=`x.${di}.${xi}.`;const ts=isTS(e);return `<div class="pe"><div class="row"><input class="nm" data-p="${k}n" value="${esc(e.n)}" aria-label="Ejercicio"><select data-p="${k}m" aria-label="Músculo">${MUS.map(m=>`<option${m===e.m?' selected':''}>${m}</option>`).join('')}</select><select data-p="${k}type" aria-label="Tipo"><option value="ts"${ts?' selected':''}>Top set + back off</option><option value="s"${ts?'':' selected'}>Series rectas</option></select><button class="ib" data-a="up" data-di="${di}" data-xi="${xi}" title="Subir">↑</button><button class="ib" data-a="down" data-di="${di}" data-xi="${xi}" title="Bajar">↓</button><button class="ib" data-a="xdel" data-di="${di}" data-xi="${xi}" title="Quitar" aria-label="Quitar ejercicio">✕</button></div>
+ $('#p-edit').innerHTML=`<h2>${esc(b.n)}: sesiones y ejercicios</h2><p class="sub">Los días se hacen en este orden y se repiten. Si cambias un ejercicio por otro distinto, quítalo y añade uno nuevo, para que su progreso empiece de cero; si solo ajustas series o reps, edítalo y su historial sigue.</p>`+b.days.map((d,di)=>`<div class="dayh"><input data-p="d.${di}.n" value="${esc(d.n)}" aria-label="Nombre del día"><button class="ib" data-a="dup" data-di="${di}" title="Subir">↑</button><button class="ib" data-a="ddown" data-di="${di}" title="Bajar">↓</button><button class="btn d" data-a="ddel" data-di="${di}">Quitar día</button></div>`+d.ex.map((e,xi)=>{const k=`x.${di}.${xi}.`;const ts=isTS(e);return `<div class="pe"><div class="row"><input class="nm" list="bib-dl" autocomplete="off" data-p="${k}n" value="${esc(e.n)}" aria-label="Ejercicio"><select data-p="${k}m" aria-label="Músculo">${MUS.map(m=>`<option${m===e.m?' selected':''}>${m}</option>`).join('')}</select><select data-p="${k}type" aria-label="Tipo"><option value="ts"${ts?' selected':''}>Top set + back off</option><option value="s"${ts?'':' selected'}>Series rectas</option></select><button class="ib" data-a="up" data-di="${di}" data-xi="${xi}" title="Subir">↑</button><button class="ib" data-a="down" data-di="${di}" data-xi="${xi}" title="Bajar">↓</button><button class="ib" data-a="xdel" data-di="${di}" data-xi="${xi}" title="Quitar" aria-label="Quitar ejercicio">✕</button></div>
  <div class="pg">${ts?`<label class="f">TS reps mín<input inputmode="numeric" data-p="${k}ts.0" value="${e.ts[0]}"></label><label class="f">TS reps máx<input inputmode="numeric" data-p="${k}ts.1" value="${e.ts[1]}"></label><label class="f">TS RIR<input inputmode="numeric" data-p="${k}ts.2" value="${e.ts[2]}"></label><label class="f">Nº back off<input inputmode="numeric" data-p="${k}boN" value="${e.boN||0}"></label><label class="f">BO reps mín<input inputmode="numeric" data-p="${k}bo.0" value="${(e.bo||e.ts)[0]}"></label><label class="f">BO reps máx<input inputmode="numeric" data-p="${k}bo.1" value="${(e.bo||e.ts)[1]}"></label><label class="f">BO RIR<input inputmode="numeric" data-p="${k}bo.2" value="${(e.bo||e.ts)[2]}"></label>`:`<label class="f">Series<input inputmode="numeric" data-p="${k}s" value="${e.s}"></label><label class="f">Reps mín<input inputmode="numeric" data-p="${k}r.0" value="${e.r[0]}"></label><label class="f">Reps máx (0 = fallo)<input inputmode="numeric" data-p="${k}r.1" value="${e.r[1]}"></label><label class="f">RIR<input inputmode="numeric" data-p="${k}r.2" value="${e.r[2]}"></label>`}</div>
  <input class="adj" data-p="${k}nt" value="${esc(e.nt||'')}" placeholder="Notas técnicas" aria-label="Notas técnicas"></div>`}).join('')+`<button class="btn s" data-a="xadd" data-di="${di}">+ Añadir ejercicio a ${esc(d.n)}</button>`).join('')+`<div style="margin-top:18px"><button class="btn s" data-a="dadd">+ Añadir día</button></div>`;
  renderPlanSave();renderNutriEd();
@@ -1492,11 +1505,11 @@ function renderHeader(){draftPill();
 }
 
 /* ---------- navegación ---------- */
-let tab='log';const TABS=['log','clientes','pagos','day','prog','fotos','weeks','hist','plan'];
+let tab='log';const TABS=['log','clientes','pagos','ejer','day','prog','fotos','weeks','hist','plan'];
 function show(t){if(tab==='plan'&&t!=='plan'&&dirty){ask('Tienes cambios del plan sin guardar. ¿Salir y descartarlos?',()=>{dirty=false;ed=null;show(t)},'Descartar');return}
  tab=t;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));for(const v of TABS)$('#v-'+v).hidden=v!==t;
- try{window.history.replaceState(null,'','#'+t)}catch(e){}PG.ed=null;PG.edT=false;renderTab()}
-function renderTab(){if(tab==='log')renderLog();else if(tab==='clientes')renderClientes();else if(tab==='day')renderDay();else if(tab==='prog'){renderProg();renderHealth()}else if(tab==='fotos')renderFotos();else if(tab==='weeks')renderWeeks();else if(tab==='hist')renderHist();else if(tab==='pagos'){if(!PG.ed&&!PG.edT)renderPagos()}else renderPlan()}
+ try{window.history.replaceState(null,'','#'+t)}catch(e){}PG.ed=null;PG.edT=false;BE=null;renderTab()}
+function renderTab(){if(tab==='log')renderLog();else if(tab==='clientes')renderClientes();else if(tab==='ejer'){if(!BE)renderBib()}else if(tab==='day')renderDay();else if(tab==='prog'){renderProg();renderHealth()}else if(tab==='fotos')renderFotos();else if(tab==='weeks')renderWeeks();else if(tab==='hist')renderHist();else if(tab==='pagos'){if(!PG.ed&&!PG.edT)renderPagos()}else renderPlan()}
 document.querySelector('nav').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b)show(b.dataset.t)});
 function refresh(){HC={};EX=exIndex();renderHeader();if(tab==='log')renderLog();else if(tab==='plan'){if(!dirty){ed=null;renderPlan()}}else renderTab()}
 const ro=new ResizeObserver(()=>{if(tab==='prog'&&S.cfg){drawEx();renderProg();renderHealth()}});ro.observe($('#v-prog'));
@@ -1650,6 +1663,7 @@ async function start2(user){
  const last=localStorage.getItem(LS+'_who');await switchTo(profile.role==='coach'&&last&&athletes.some(a=>a.id===last)&&!location.search.includes('reloj')?last:user.id);
  await inkStart();
  await watchImport();
+ bibLoad();
  setTimeout(fatAlert,1200);setTimeout(chkAlert,1500);pgLoad().then(()=>setTimeout(pgAlert,1800));
  chSeenLoad();chLoad().then(()=>{chSub();const q=new URLSearchParams(location.search);if(q.has('chat')){window.history.replaceState(null,'',location.pathname);if(CH.ok)chOpenTo(q.get('chat'))}setTimeout(pgClient,1700);if(chPushState()==='on')chPushOn(true)});
 }
@@ -2048,6 +2062,103 @@ $('#v-clientes').addEventListener('click',async ev=>{const c=ev.target.closest('
 addEventListener('keydown',ev=>{if(ev.key==='Escape'&&fiId&&$('#lb').hidden)fiClose()});
 async function inkStart(){$('#nav-cl').hidden=!isCoach();if(isCoach()){await loadIntakes();return}await inkSkipSave();if(mode==='db'&&inkPending())inkOpen()}
 
+/* ---------- biblioteca de ejercicios (vídeos de YouTube) ----------
+   docs del coach, col 'biblio': {n,m,v:id de YouTube,vt:vertical,how,al:[otros nombres]}. Los clientes solo la leen (biblioteca.sql).
+   La rutina se une a la biblioteca por el nombre del ejercicio, no por su id. */
+let BIB={},BUSE=[],BE=null,bibF='todos',bibM='',bibQ='',bibSql=true,bibSqlTxt='';
+const BSTOP=/^(de|del|la|el|los|las|en|con|a|al|para|y|o)$/;
+const bibKey=n=>[...new Set(nrm(n).replace(/[^a-z0-9]+/g,' ').trim().split(' ').filter(w=>w&&!BSTOP.test(w)).map(w=>w.length>3?w.replace(/(es|s)$/,''):w))].sort().join(' ');
+const bibLs=()=>LS+'_biblio_'+me.id;
+const bibAll=()=>Object.entries(BIB).map(([id,b])=>({...b,id}));
+let bibIx=null;
+function bibFind(n){if(!bibIx){bibIx={};for(const b of bibAll())for(const x of b.al||[])bibIx[bibKey(x)]=b;for(const b of bibAll())bibIx[bibKey(b.n)]=b}return bibIx[bibKey(n)]||null}
+function ytId(t){const m=String(t||'').match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:shorts\/|embed\/|live\/|video\/|watch\?(?:[^\s#]*&)?v=))([\w-]{11})(?![\w-])/i);return m?{v:m[1],vt:/\/shorts\//i.test(m[0])}:null}
+const ytUrl=b=>'https://'+(b.vt?'youtube.com/shorts/':'youtu.be/')+b.v;
+const bibBtn=e=>{const b=bibFind(e.n);return b&&(b.v||b.how)?`<button class="bv" data-bv="${esc(b.id)}" data-nt="${esc(e.nt||'')}">${b.v?'▶ Ver cómo se hace':'Cómo se hace'}</button>`:''};
+const bibThumb=(b,btn)=>b.v?`<${btn?`button data-bv="${esc(b.id)}" aria-label="Ver ${esc(b.n)}"`:'span'} class="bth"><img loading="lazy" alt="" src="https://i.ytimg.com/vi/${esc(b.v)}/mqdefault.jpg" onerror="this.remove()"><i>▶</i></${btn?'button':'span'}>`:'<span class="bth no" aria-hidden="true">🎬</span>';
+function bibShow(){bibIx=null;const on=isCoach()||bibAll().some(b=>b.v||b.how);$('#t-ejer').hidden=!on;if(!on&&tab==='ejer'){show('log');return}
+ if(tab==='ejer'&&!BE&&!typing())renderBib();else if(tab==='log'&&S.cfg&&!typing())renderLog()}
+async function bibLoad(){if(!sb||!me)return;
+ if(!Object.keys(BIB).length)try{BIB=JSON.parse(localStorage.getItem(bibLs())||'{}')||{};bibShow()}catch(e){}
+ const q0=qGet(),s0=qLog.length,n={};
+ for(let f=0;;f+=1000){let q=sb.from('docs').select('id,data').eq('col','biblio');q=isCoach()?q.eq('user_id',me.id):q.neq('user_id',me.id);
+  const{data,error}=await q.order('id').range(f,f+999);if(error)return;for(const r of data)n[r.id]=r.data;if(data.length<1000)break}
+ for(const o of [...q0,...qLog.slice(s0),...qGet()])if(o.c==='biblio'&&o.u===me.id){if(o.op==='del')delete n[o.i];else n[o.i]=o.d}
+ BIB=n;try{localStorage.setItem(bibLs(),JSON.stringify(BIB))}catch(e){}
+ if(isCoach())await bibUsed();bibShow()}
+/* ejercicios que ya usa el coach en su plan y en los de sus clientes */
+async function bibUsed(){
+ const{data}=await sb.from('docs').select('user_id,data').eq('col','config').eq('id','main');
+ const m={},rows=data||[];if(uid===me.id&&S.cfg&&!rows.some(r=>r.user_id===me.id))rows.push({user_id:me.id,data:S.cfg});for(const r of rows.sort((a,b)=>(b.user_id===me.id)-(a.user_id===me.id)))for(const b of (r.data&&r.data.blocks)||[])for(const d of b.days||[])for(const e of d.ex||[]){
+  const n=(e.n||'').trim(),k=bibKey(n);if(!k||/^(nuevo )?ejercicio$/i.test(n))continue;const o=m[k]||(m[k]={n,m:MUS.includes(e.m)?e.m:'Otro',nt:''});if(r.user_id===me.id&&e.nt)o.nt=e.nt}
+ BUSE=Object.values(m);
+ const{error}=await sb.rpc('biblio_ok');bibSql=!(error&&/PGRST202|42883/.test(error.code||''));
+ if(!bibSql&&!bibSqlTxt)try{const r=await fetch('biblioteca.sql');if(r.ok)bibSqlTxt=await r.text()}catch(e){}}
+const bibList=()=>{const l=bibAll();if(isCoach())for(const u of BUSE)if(!bibFind(u.n))l.push({...u,how:u.nt,id:'',nu:1});
+ return l.filter(b=>isCoach()||b.v||b.how).sort((a,b)=>MUS.indexOf(a.m)-MUS.indexOf(b.m)||a.n.localeCompare(b.n,'es'))};
+async function bibSave(id,d){id=id||newId('e');BIB[id]=d;bibIx=null;try{localStorage.setItem(bibLs(),JSON.stringify(BIB))}catch(e){}await op({op:'put',u:me.id,c:'biblio',i:id,d});return id}
+const bibData=b=>({n:b.n,m:b.m||'Otro',v:b.v||'',vt:!!b.vt,how:b.how||'',al:b.al||[]});
+function bibDl(){let d=$('#bib-dl');if(!d){d=document.createElement('datalist');d.id='bib-dl';document.body.appendChild(d)}d.innerHTML=bibList().map(b=>`<option value="${esc(b.n)}">`).join('')}
+function renderBib(){const el=$('#v-ejer'),co=isCoach(),all=bibList(),done=all.filter(b=>b.v).length,left=all.length-done;
+ const ms=MUS.filter(m=>all.some(b=>b.m===m));if(bibM&&!ms.includes(bibM))bibM='';
+ const ref=co&&!bibSql?`<div class="card" style="border-color:#fbbf2466"><h2>Falta un paso para tus clientes</h2><p class="sub">Puedes ir poniendo vídeos ya, pero tus clientes no los verán hasta que hagas esto una vez: copia el código, abre Supabase, pégalo y pulsa Run.</p><div class="row"><button class="btn" data-bc="sql">1. Copiar código</button><a class="btn s" style="text-decoration:none" target="_blank" rel="noopener" href="https://supabase.com/dashboard/project/${esc(((window.APP_CONFIG||{}).url||'').replace(/^https:\/\/([^.]+).*$/,'$1'))}/sql/new">2. Abrir Supabase</a></div></div>`:'';
+ el.innerHTML=ref+`<div class="card"><h2>Biblioteca de ejercicios</h2>${co?`<p class="sub">${done} de ${all.length} ejercicios con vídeo. Salen los de tu plan y los de tus clientes.</p><div class="bbar"><i style="width:${all.length?done/all.length*100:0}%"></i></div>
+ <div class="row"><button class="btn" data-bc="add">+ Añadir ejercicio</button>${left?`<button class="btn s" data-bc="list">Copiar lista para grabar (${left})</button>`:''}</div>
+ <details class="nt" style="margin-top:12px"><summary>Cómo subir un vídeo</summary><p>1. Sube el vídeo a YouTube con visibilidad «Oculto». Si lo pones «Privado», tus clientes no podrán verlo.<br>2. En YouTube, pulsa Compartir y Copiar enlace.<br>3. Vuelve aquí y pulsa «Pegar enlace» en su ejercicio.<br><br>Un vídeo oculto no sale en tu canal ni en el buscador, pero cualquiera que tenga el enlace puede verlo.</p></details>`:'<p class="sub">Toca un ejercicio para ver cómo se hace.</p>'}</div>
+ <div id="bib-ed"></div>
+ <div class="card"><input id="bib-q" type="search" style="width:100%" placeholder="Buscar ejercicio" aria-label="Buscar ejercicio" value="${esc(bibQ)}">
+ ${co?`<div class="chips">${[['todos','Todos'],['faltan','Sin vídeo'],['con','Con vídeo']].map(([k,t])=>`<button class="chip" data-bf="${k}" aria-pressed="${bibF===k}">${t}</button>`).join('')}</div>`:''}
+ <label class="f" style="margin-top:10px">Músculo<select id="bib-m"><option value="">Todos</option>${ms.map(m=>`<option${m===bibM?' selected':''}>${m}</option>`).join('')}</select></label>
+ <div id="bib-l" style="margin-top:8px"></div></div>`;renderBibL()}
+let bibRows=[];
+function renderBibL(){const co=isCoach(),q=nrm(bibQ).trim();
+ bibRows=bibList().filter(b=>(!bibM||b.m===bibM)&&(!co||bibF==='todos'||(bibF==='con')===!!b.v)&&(!q||nrm([b.n,...(b.al||[])].join(' ')).includes(q)));
+ $('#bib-l').innerHTML=bibRows.map((b,i)=>`<div class="bi">${bibThumb(b,true)}<div><h3>${esc(b.n)}</h3><small>${esc(b.m)}${co&&!b.v?' · Sin vídeo':''}</small></div>${co?`<div class="row">${b.v?'':`<button class="btn" data-bp="${i}">Pegar enlace</button>`}<button class="btn s" data-be="${i}">Editar</button></div>`:b.v?'':`<div class="row"><button class="btn s" data-bv="${esc(b.id)}">Cómo se hace</button></div>`}</div>`).join('')||'<p class="empty">No hay ejercicios con ese filtro.</p>'}
+/* otros nombres parecidos sin vídeo a los que también se les puede poner este */
+function bibNear(b){const w=new Set(bibKey(b.n).split(' '));const own=new Set((b.al||[]).map(bibKey));
+ const o=[];for(const u of BUSE){const k=bibKey(u.n);if(k===bibKey(b.n)||own.has(k)||bibFind(u.n))continue;const x=k.split(' '),c=x.filter(t=>w.has(t)).length;if(c>=2||c&&u.m===b.m&&c/Math.min(x.length,w.size)>=.5)o.push([c/(x.length+w.size-c),u])}
+ return o.sort((a,b)=>b[0]-a[0]).slice(0,6).map(x=>x[1])}
+function bibEdit(b,url){BE={id:b.id||'',n0:b.n||'',b:{...bibData(b),n:b.n||''}};const near=bibNear(BE.b),al=BE.b.al;
+ $('#bib-ed').innerHTML=`<form class="bed" id="bib-f"><h2>${b.n?esc(b.n):'Nuevo ejercicio'}</h2><label class="f">Nombre<input id="be-n" required value="${esc(b.n||'')}"></label>
+ <label class="f">Músculo<select id="be-m">${MUS.map(m=>`<option${m===(b.m||'Otro')?' selected':''}>${m}</option>`).join('')}</select></label>
+ <label class="f">Enlace de YouTube<input id="be-u" inputmode="url" autocomplete="off" placeholder="Pega aquí el enlace" value="${esc(url||(b.v?ytUrl(b):''))}"></label>
+ <label class="f">Cómo se hace<textarea id="be-h" rows="4" placeholder="Colocación, recorrido, errores típicos…">${esc(b.how||'')}</textarea></label>
+ ${al.length||near.length?`<div><small style="color:var(--mut)">¿Es el mismo ejercicio con otro nombre? Márcalo y le saldrá también este vídeo.</small><div class="chips">${[...al.map(n=>[n,1]),...near.map(u=>[u.n,0])].map(([n,p])=>`<button type="button" class="chip" data-bal="${esc(n)}" aria-pressed="${!!p}">${esc(n)}</button>`).join('')}</div></div>`:''}
+ <div class="row"><button class="btn" type="submit">Guardar</button><button class="btn s" type="button" data-bc="no">Cancelar</button>${b.id?'<button class="btn d" type="button" data-bc="del">Quitar</button>':''}</div></form>`;
+ $('#bib-ed').scrollIntoView({block:'start'})}
+const bibDup=(v,id)=>bibAll().find(b=>b.v===v&&b.id!==id);
+async function bibPaste(b){let t='';try{t=await navigator.clipboard.readText()}catch(e){}
+ const y=ytId(t);if(!y){bibEdit(b);toast(t?'Lo copiado no es un enlace de YouTube. Pégalo aquí.':'Pega el enlace en la casilla');const u=$('#be-u');if(u)u.focus({preventScroll:true});return}
+ const go=async()=>{await bibSave(b.id,{...bibData(b),...y});renderBib();toast('Vídeo puesto en '+b.n)},d=bibDup(y.v,b.id);
+ if(d)ask(`Este enlace ya está puesto en ${d.n}. ¿Usarlo también en ${b.n}?`,go,'Usarlo','Cancelar','btn');else await go()}
+function bibListTxt(){const m={};for(const b of bibList())if(!b.v)(m[b.m]=m[b.m]||[]).push(b.n);return 'EJERCICIOS PARA GRABAR\n'+Object.entries(m).map(([k,l])=>'\n'+k.toUpperCase()+'\n'+l.map(n=>'☐ '+n).join('\n')).join('\n')}
+function bibPlay(id,nt){const b=BIB[id];if(!b)return;const same=nt&&nrm(nt).trim()===nrm(b.how||'').trim();
+ $('#bpl').innerHTML=`<div><div class="exh"><h2>${esc(b.n)}</h2><button class="bx" aria-label="Cerrar">✕</button></div>
+ ${b.v?`<iframe class="${b.vt?'vt':''}" src="https://www.youtube-nocookie.com/embed/${esc(b.v)}?playsinline=1&rel=0" title="${esc(b.n)}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe><p><a href="${esc(ytUrl(b))}" target="_blank" rel="noopener">¿No carga? Ábrelo en YouTube</a></p>`:''}
+ ${b.how?`<h3>Cómo se hace</h3><p>${esc(b.how)}</p>`:''}${nt&&!same?`<h3>Notas de tu rutina</h3><p>${esc(nt)}</p>`:''}</div>`;$('#bpl').hidden=false;$('#bpl').scrollTop=0;document.body.style.overflow='hidden';$('#bpl .bx').focus()}
+function bibClose(){$('#bpl').hidden=true;$('#bpl').innerHTML='';document.body.style.overflow=''}
+$('#bpl').addEventListener('click',ev=>{if(ev.target.id==='bpl'||ev.target.closest('.bx'))bibClose()});
+addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!$('#bpl').hidden)bibClose()});
+$('#exs').addEventListener('click',ev=>{const v=ev.target.closest('[data-bv]');if(v)bibPlay(v.dataset.bv,v.dataset.nt)});
+$('#v-ejer').addEventListener('input',ev=>{if(ev.target.id==='bib-q'){bibQ=ev.target.value;renderBibL()}});
+$('#v-ejer').addEventListener('change',ev=>{if(ev.target.id==='bib-m'){bibM=ev.target.value;renderBibL()}});
+$('#v-ejer').addEventListener('click',async ev=>{const g=k=>{const x=ev.target.closest('['+k+']');return x&&x.getAttribute(k)};let k;
+ if(k=g('data-bv')){bibPlay(k);return}if(!isCoach())return;
+ if(k=g('data-bf')){bibF=k;BE=null;renderBib();return}
+ if(k=g('data-bp')){await bibPaste(bibRows[+k]);return}
+ if(k=g('data-be')){bibEdit(bibRows[+k]);return}
+ if(k=g('data-bal')){const b=ev.target.closest('[data-bal]'),on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);BE.b.al=on?[...BE.b.al,k]:BE.b.al.filter(x=>x!==k);return}
+ k=g('data-bc');if(k==='add')bibEdit({n:'',m:'Otro'});else if(k==='list')clip(bibListTxt(),'Lista copiada: pégala en Notas');else if(k==='no'){BE=null;renderBib()}
+ else if(k==='sql')bibSqlTxt?clip(bibSqlTxt,'Código copiado'):toast('No se ha podido cargar el código. Prueba con conexión.');
+ else if(k==='del'){const id=BE.id;ask('¿Quitar el vídeo y la explicación de este ejercicio? En YouTube no se borra nada.',async()=>{BE=null;delete BIB[id];bibIx=null;try{localStorage.setItem(bibLs(),JSON.stringify(BIB))}catch(e){}renderBib();await op({op:'del',u:me.id,c:'biblio',i:id})},'Quitar')}});
+$('#v-ejer').addEventListener('submit',async ev=>{ev.preventDefault();if(!BE||!isCoach())return;const n=$('#be-n').value.trim(),u=$('#be-u').value.trim(),y=u?ytId(u):{v:'',vt:false};
+ if(!n)return;if(!y){toast('Ese enlace no es de YouTube. Cópialo desde Compartir.');$('#be-u').focus();return}
+ const c=bibFind(n);if(c&&c.id!==BE.id){toast('Ya tienes ese ejercicio: '+c.n);return}
+ const al=BE.b.al.slice();if(BE.n0&&bibKey(BE.n0)!==bibKey(n)&&!al.some(x=>bibKey(x)===bibKey(BE.n0)))al.push(BE.n0);
+ const d={n,m:$('#be-m').value,...y,how:$('#be-h').value.trim(),al:al.filter(x=>bibKey(x)!==bibKey(n))},id=BE.id;
+ const go=async()=>{BE=null;const p=bibSave(id,d);renderBib();toast('Ejercicio guardado');await p},dup=y.v&&bibDup(y.v,id);
+ if(dup)ask(`Este enlace ya está puesto en ${dup.n}. ¿Usarlo también en ${n}?`,go,'Usarlo','Cancelar','btn');else await go()});
+
 /* arranque */
 $('#date').value=cur.date;
 {const h0=location.hash.slice(1);if(TABS.includes(h0)){tab=h0;for(const v of TABS)$('#v-'+v).hidden=v!==tab;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tab))}}
@@ -2060,7 +2171,7 @@ $('#date').value=cur.date;
  const{data}=await sb.auth.getSession();
  if(data.session&&authMode!=='new')start(data.session.user);else if(authMode==='new'&&!data.session){authMode='reset';renderAuth('El enlace ha caducado o ya se usó. Escribe tu email y te mandamos otro.')}else if(authMode==='new')renderAuth();else if(!data.session&&authMode!=='reset')renderAuth();
  addEventListener('online',()=>{flushQ();pull()});
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me){pull();chLoad();pgLoad()}});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me){pull();chLoad();pgLoad();bibLoad()}});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me){pull();chLoad();if(isCoach())loadAthletes().then(loadIntakes)}});
  setInterval(()=>{if(document.visibilityState==='visible'&&me&&!typing())pull()},90000);
  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
