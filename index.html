@@ -204,7 +204,7 @@ td.n{white-space:nowrap}
 .fi-c{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:4px 16px;margin:10px 0 0}.fi-c dl{margin:0}.fi-c dl div{padding:12px 0;border-bottom:1px solid var(--line)}.fi-c dl div:last-child{border:0}.fi-c dt{font-size:13px;color:var(--mut)}.fi-c dd{margin:3px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}.fi-c dd.no{color:var(--mut)}
 .fi-k{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}.fi-k div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}.fi-k b{display:block;font:700 22px Outfit,sans-serif}.fi-k span{font-size:13px;color:var(--mut)}
 .fi-al{border:1px solid #facc1566;background:#facc1514;border-radius:14px;padding:12px 14px;font-size:14px;margin:10px 0}.fi-act{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.fi-act .btn{display:inline-flex;align-items:center;text-decoration:none}.ink .fi-act .btn.s{color:#fff}
-.clt{font:700 12px Outfit,sans-serif;border-radius:999px;padding:4px 10px;flex:none;align-self:center;border:1px solid var(--line);color:var(--mut)}.clt.n{background:linear-gradient(135deg,#c4b5fd,#a78bfa);color:#170b30;border-color:transparent}.clt.ok{color:var(--up)}
+.clt{font:700 12px Outfit,sans-serif;border-radius:999px;padding:4px 10px;flex:none;align-self:center;border:1px solid var(--line);color:var(--mut)}.clt.n{background:linear-gradient(135deg,#c4b5fd,#a78bfa);color:#170b30;border-color:transparent}.clt.ok{color:var(--up)}.clt.no{color:#f87171;border-color:#f8717166}
 .clr{width:100%;cursor:pointer}.clr>div{flex:1}.clr .av{flex:none;width:44px;height:44px;border-radius:50%;background:#a78bfa33;color:var(--ord);display:grid;place-items:center;font:700 16px Outfit,sans-serif}
 nav button .nb{display:inline-block;margin-inline-start:6px;min-width:20px;border-radius:10px;background:#a78bfa;color:#170b30;font:700 12px/20px Outfit,sans-serif;padding:0 6px}
 </style>
@@ -326,9 +326,9 @@ nav button .nb{display:inline-block;margin-inline-start:6px;min-width:20px;borde
   <div class="card"><h2>Invitar a un cliente</h2><p class="sub">Elige el enlace según quién sea. Cuando cree su cuenta te aparece aquí abajo.</p>
    <div class="inv"><h3>Cliente nuevo</h3><p class="sub">Crea su cuenta y rellena tu cuestionario inicial.</p>
     <div class="row"><button class="btn" data-inv="go">Enviar invitación</button><button class="btn s" data-inv="cp">Copiar enlace</button></div></div>
-   <div class="inv"><h3>Ya es cliente mío</h3><p class="sub">Crea su cuenta y entra directamente, sin cuestionario.</p>
+   <div class="inv"><h3>Ya es cliente mío</h3><p class="sub">Crea su cuenta sin rellenar el cuestionario.</p>
     <div class="row"><button class="btn" data-inv="go" data-sin="1">Enviar invitación</button><button class="btn s" data-inv="cp" data-sin="1">Copiar enlace</button></div></div></div>
-  <div class="card"><h2>Mis clientes</h2><p class="sub">Toca un nombre para ver su cuestionario y hacerle el plan.</p><div id="cl-list"></div></div>
+  <div class="card"><h2>Mis clientes</h2><p class="sub">Toca un nombre para ver su cuestionario y hacerle el plan.</p><div id="cl-acc"></div><div id="cl-list"></div></div>
  </section>
  <section id="v-hist" hidden>
   <div id="ink-own"></div>
@@ -1619,7 +1619,7 @@ function after(first){lsSave();HC={};EX=exIndex();dayDraft=dayDraft&&dayDraft._t
 let pulling=false;
 async function pull(first){
  if(!sb||!uid||pulling)return;pulling=true;
- try{await flushQ();const u0=uid,q0=qGet(),sent0=qLog.length,all=[];for(let f=0;;f+=1000){const{data,error}=await sb.from('docs').select('col,id,data').eq('user_id',uid).range(f,f+999);if(error)throw error;all.push(...data);if(data.length<1000)break}
+ try{if(!await accPull()){pulling=false;return}await flushQ();const u0=uid,q0=qGet(),sent0=qLog.length,all=[];for(let f=0;;f+=1000){const{data,error}=await sb.from('docs').select('col,id,data').eq('user_id',uid).range(f,f+999);if(error)throw error;all.push(...data);if(data.length<1000)break}
   const n={sessions:{},body:{},days:{},labs:{},photos:{},intake:{}};let cfg=null;for(const r of all){if(r.col==='config'&&r.id==='main')cfg=r.data;else if(n[r.col])n[r.col][r.id]=r.data}
   if(u0!==uid){pulling=false;return pull(first)}
   const pend=[...q0,...qLog.slice(sent0),...qGet()];qApply(n,pend);for(const o of pend)if(o.u===uid&&o.c==='config'&&o.i==='main'&&o.op==='put')cfg=o.d;
@@ -1646,11 +1646,14 @@ async function start2(user){
  if(started)return;started=true;me=user;if(ALTA)window.history.replaceState(null,'',location.pathname);$('#auth').hidden=true;$('#app').hidden=false;
  let p=null;for(let i=0;i<3&&!p;i++){const{data,error}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();if(error){lastErr='Perfil: '+error.message+(error.code?' ['+error.code+']':'');toast(lastErr)}p=data;if(!p)await new Promise(r=>setTimeout(r,700))}
  profile=p||{id:user.id,name:user.email,role:'athlete'};
- await loadAthletes();if(tab==='pagos'&&!chCoach())show('log');
+ await accLoad();await loadAthletes();if(tab==='pagos'&&!chCoach())show('log');
+ if(ACC==='pend')accDraw();
+ if(accCut()){uid=me.id;accDraw();accWipe();chSeenLoad();chLoad().then(chSub);return}
  const last=localStorage.getItem(LS+'_who');await switchTo(profile.role==='coach'&&last&&athletes.some(a=>a.id===last)&&!location.search.includes('reloj')?last:user.id);
  await inkStart();
+ if(ACC!=='ok'){accDraw();chSeenLoad();chLoad().then(()=>{chSub();accHello()});return}
  await watchImport();
- setTimeout(fatAlert,1200);setTimeout(chkAlert,1500);pgLoad().then(()=>setTimeout(pgAlert,1800));
+ setTimeout(fatAlert,1200);setTimeout(chkAlert,1500);acLoad();pgLoad().then(()=>setTimeout(pgAlert,1800));
  chSeenLoad();chLoad().then(()=>{chSub();const q=new URLSearchParams(location.search);if(q.has('chat')){window.history.replaceState(null,'',location.pathname);if(CH.ok)chOpenTo(q.get('chat'))}setTimeout(pgClient,1700);if(chPushState()==='on')chPushOn(true)});
 }
 /* pantalla de acceso */
@@ -1658,7 +1661,7 @@ const ALTA=new URLSearchParams(location.search).has('alta'),ALTA_SIN=new URLSear
 let authMode=ALTA?'up':'in';
 function renderAuth(msg){
  $('#auth').hidden=false;$('#app').hidden=true;
- $('#auth-box').innerHTML=`<img src="logo.png" alt="AJ Correa Coach" class="alogo"><h1>Diario de entrenamiento</h1><p class="sub">${authMode==='up'?(ALTA_SIN?'Crea tu cuenta y entra directamente a tu app de seguimiento.':ALTA?'Te doy la bienvenida al equipo. Crea tu cuenta y después rellena tu cuestionario inicial.':'Crea tu cuenta'):authMode==='reset'?'Te enviaremos un enlace para cambiar la contraseña':authMode==='new'?'Escribe tu nueva contraseña':'Entra con tu cuenta'}</p>
+ $('#auth-box').innerHTML=`<img src="logo.png" alt="AJ Correa Coach" class="alogo"><h1>Diario de entrenamiento</h1><p class="sub">${authMode==='up'?(ALTA_SIN?'Crea tu cuenta para entrar en tu app de seguimiento.':ALTA?'Te doy la bienvenida al equipo. Crea tu cuenta y después rellena tu cuestionario inicial.':'Crea tu cuenta'):authMode==='reset'?'Te enviaremos un enlace para cambiar la contraseña':authMode==='new'?'Escribe tu nueva contraseña':'Entra con tu cuenta'}</p>
  <form id="auth-f">${authMode==='up'?'<label class="f">Nombre<input id="a-name" autocomplete="name" required></label>':''}
  ${authMode!=='new'?'<label class="f">Email<input id="a-mail" type="email" autocomplete="email" required></label>':''}
  ${authMode!=='reset'?`<label class="f">Contraseña<input id="a-pass" type="password" minlength="8" autocomplete="${authMode==='in'?'current-password':'new-password'}" required></label>`:''}
@@ -1698,7 +1701,7 @@ const chKey=m=>m.athlete_id||GRP;
 function chName(id){if(id===GRP)return'Grupo del equipo';const a=athletes.find(x=>x.id===id);return a?(a.name||a.email):'Atleta'}
 function chSeenLoad(){CH.seen=+(localStorage.getItem(LS+'_chgrp_'+me.id)||0)}
 function chUnread(k){return CH.msgs.filter(m=>m.sender_id!==me.id&&(k==null||chKey(m)===k)&&(m.athlete_id?!m.read_at:m.id>CH.seen)).length}
-function chBadge(){const f=$('#chat-fab');f.hidden=!me||!CH.ok;const n=chUnread(),b=f.querySelector('b');b.hidden=!n;b.textContent=n>99?'99+':n;f.setAttribute('aria-label',n?'Mensajes ('+n+' sin leer)':'Mensajes');try{if(navigator.setAppBadge)n?navigator.setAppBadge(n):navigator.clearAppBadge()}catch(e){}}
+function chBadge(){const f=$('#chat-fab');f.hidden=!me||!CH.ok||ACC!=='ok';if(ACC!=='ok')accDraw();const n=chUnread(),b=f.querySelector('b');b.hidden=!n;b.textContent=n>99?'99+':n;f.setAttribute('aria-label',n?'Mensajes ('+n+' sin leer)':'Mensajes');try{if(navigator.setAppBadge)n?navigator.setAppBadge(n):navigator.clearAppBadge()}catch(e){}}
 async function chLoad(){if(!sb||!me)return;const{data,error}=await sb.from('messages').select('*').order('id',{ascending:false}).limit(2000);if(error){CH.ok=false;chBadge();return}CH.ok=true;CH.msgs=(data||[]).reverse();chBadge();if(CH.open)chRender()}
 function chSub(){if(CH.rt||!sb)return;CH.rt=sb.channel('chat-'+me.id).on('postgres_changes',{event:'*',schema:'public',table:'messages'},p=>{
  if(p.eventType==='DELETE'){const id=p.old&&p.old.id;CH.msgs=CH.msgs.filter(x=>x.id!==id)}
@@ -1709,13 +1712,13 @@ function chPing(m){const here=CH.open&&CH.peer===chKey(m)&&document.visibilitySt
 function chTime(t){return new Date(t).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}
 function chDay(t){const d=new Date(t),n=new Date(),y=new Date();y.setDate(n.getDate()-1);const same=(a,b)=>a.toDateString()===b.toDateString();return same(d,n)?'Hoy':same(d,y)?'Ayer':d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})}
 function chOpen(){CH.open=true;CH.peer=chCoach()?(uid&&uid!==me.id?uid:null):null;$('#chat').hidden=false;document.body.style.overflow='hidden';chRender(true);chLoad()}
-function chClose(){if(PG.rem){PG.rem=null;$('#ch-in').value=''}if(CH.peer){CH.peer=null;chRender(true);return}CH.open=false;$('#chat').hidden=true;document.body.style.overflow=''}
+function chClose(){if(PG.rem){PG.rem=null;$('#ch-in').value=''}if(CH.peer&&ACC==='ok'){CH.peer=null;chRender(true);return}CH.open=false;$('#chat').hidden=true;document.body.style.overflow=''}
 function chGo(k){PG.rem=null;CH.peer=k;$('#ch-in').value='';chRender(true)}
 function chRender(jump){
  const b=$('#ch-b');
  if(!CH.peer){
   $('#ch-t').textContent='Mensajes';$('#ch-s').textContent=chCoach()?'Tus atletas':'';$('#ch-x').textContent='‹';$('#ch-x').setAttribute('aria-label','Cerrar');$('#ch-f').hidden=true;
-  const keys=chCoach()?[GRP,...athletes.filter(a=>a.id!==me.id).map(a=>a.id)]:[me.id,GRP];
+  const keys=chCoach()?[GRP,...athletes.filter(a=>a.id!==me.id).map(a=>a.id)]:ACC==='ok'?[me.id,GRP]:[me.id];
   for(const m of CH.msgs){const k=chKey(m);if(!keys.includes(k))keys.push(k)}
   const last=k=>{for(let i=CH.msgs.length-1;i>=0;i--)if(chKey(CH.msgs[i])===k)return CH.msgs[i];return null};
   const rows=keys.map(k=>({k,m:last(k)}));if(chCoach())rows.sort((a,c)=>(a.k===GRP?-1:c.k===GRP?1:0)||((c.m?c.m.id:0)-(a.m?a.m.id:0)));
@@ -1766,7 +1769,7 @@ async function chPushOn(silent){try{
  localStorage.setItem(LS+'_push_'+me.id,'1');if(!silent){toast('Avisos activados ✅');if(CH.open)chRender()}
 }catch(e){if(!silent)toast('No se pudieron activar los avisos: '+String(e&&(e.message||e)).slice(0,120))}}
 async function chPushOff(){try{const reg=await navigator.serviceWorker.getRegistration();const sub=reg&&await reg.pushManager.getSubscription();if(sub){await sb.from('push_subs').delete().eq('endpoint',sub.endpoint);await sub.unsubscribe()}localStorage.removeItem(LS+'_push_'+me.id)}catch(e){}}
-function chOpenTo(k){if(!me)return;CH.open=true;CH.peer=chCoach()?(k||null):(k===GRP?GRP:me.id);$('#chat').hidden=false;document.body.style.overflow='hidden';chRender(true);chLoad()}
+function chOpenTo(k){if(!me)return;CH.open=true;CH.peer=chCoach()?(k||null):(k===GRP&&ACC==='ok'?GRP:me.id);$('#chat').hidden=false;document.body.style.overflow='hidden';chRender(true);chLoad()}
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',ev=>{if(ev.data&&'chat' in ev.data)chOpenTo(ev.data.chat)});
 document.addEventListener('click',ev=>{if(ev.target.id==='ch-push')chPushOn()});
 function chFabPos(){const f=$('#chat-fab'),t=$('#tot');let off=0;if(t&&!$('#v-log').hidden){const r=t.getBoundingClientRect();if(r.height&&r.top<innerHeight)off=Math.max(0,innerHeight-r.top)}f.style.transform=off?`translateY(-${off}px)`:''}
@@ -1817,7 +1820,7 @@ function pgForm(id){const c=PG.docs[id]||{},man=!athletes.some(a=>a.id===id);con
  <label class="f">Tarifa<select name="tar">${T.map(t=>`<option value="${esc(t.id)}"${t.id===c.tar?' selected':''}>${esc(t.n)}${t.price!=null?' · '+eur(t.price):''}</option>`).join('')}</select></label>
  <label class="f">Próximo pago<input type="date" name="due" required value="${esc(c.due||'')}"></label>
  <label class="f">Precio especial (€)<input name="price" inputmode="decimal" placeholder="Solo si es distinto al de la tarifa" value="${c.price!=null?esc(String(c.price).replace('.',',')):''}"></label>
- ${man?'':`<label class="hyp-t" style="margin:0"><input type="checkbox" name="auto"${c.auto===false?'':' checked'}> Avisarle automáticamente</label>`}
+ ${man?'':`<label class="hyp-t" style="margin:0"><input type="checkbox" name="auto"${c.auto===false?'':' checked'}> Avisarle automáticamente</label>${AC.on&&pgCfg().cut?`<label class="hyp-t" style="margin:0"><input type="checkbox" name="cutok"${c.nocut?'':' checked'}> Cortarle el acceso si se retrasa ${pgDays(pgCfg().cut)}</label>`:''}`}
  <div class="row"><button class="btn" type="submit">Guardar</button><button class="btn s" type="button" data-pg="cancel">Cancelar</button>${PG.docs[id]?`<button class="btn d" type="button" data-pg="del" data-id="${esc(id)}">Quitar</button>`:''}</div></form>`}
 function renderPagos(){const el=$('#v-pagos');if(!me||!chCoach()){el.innerHTML='';return}
  const R=pgRows(),C=pgCfg(),yr=today().slice(0,4);let got=0,np=0;for(const r of R)for(const h of (r.c&&r.c.hist)||[])if(h.d.slice(0,4)===yr){got+=h.amt||0;np++}
@@ -1826,8 +1829,8 @@ function renderPagos(){const el=$('#v-pagos');if(!me||!chCoach()){el.innerHTML='
  const card=r=>{const c=r.c;if(PG.ed===r.id)return`<div class="fsig pgr"><div><b>${esc(r.n)}</b>${pgForm(r.id)}</div></div>`;
   if(r.st==='none')return`<div class="fsig pgr"><span class="fdot" style="background:${col.none}"></span><div><b>${esc(r.n)}</b><small>Sin tarifa</small><div class="row"><button class="btn s" data-pg="edit" data-id="${esc(r.id)}">Poner tarifa</button></div></div></div>`;
   const t=pgTar(c.tar),p=pgPrice(c),h=c.hist||[],act=r.st!=='ok';
-  return`<div class="fsig pgr"><span class="fdot" style="background:${col[r.st]}"></span><div><b>${esc(r.n)}</b><small>${esc(t?t.n:'Tarifa')}${p!=null?' · '+eur(p):''}</small><small><span style="color:${col[r.st]};font-weight:700">${pgWhen(r.days)}</span> · ${fmtL(c.due)}</small>${c.rem&&c.rem.due===c.due?`<small>Recordatorio enviado el ${fmtD(c.rem.d)}</small>`:''}${(PG.log||[]).filter(l=>l.athlete_id===r.id&&l.due===c.due).map(l=>`<small>✓ Aviso automático enviado el ${fmtD(ds(new Date(l.sent_at)))}</small>`).join('')}${r.acc&&c.auto===false?'<small>Sin aviso automático</small>':''}
-  <div class="row"><button class="btn${act?'':' s'}" data-pg="paid" data-id="${esc(r.id)}">Ya ha pagado</button>${act?`<button class="btn s" data-pg="rem" data-id="${esc(r.id)}">Recordárselo</button>`:''}<button class="btn s" data-pg="edit" data-id="${esc(r.id)}">Editar</button></div>
+  return`<div class="fsig pgr"><span class="fdot" style="background:${col[r.st]}"></span><div><b>${esc(r.n)}</b><small>${esc(t?t.n:'Tarifa')}${p!=null?' · '+eur(p):''}</small><small><span style="color:${col[r.st]};font-weight:700">${pgWhen(r.days)}</span> · ${fmtL(c.due)}</small>${c.rem&&c.rem.due===c.due?`<small>Recordatorio enviado el ${fmtD(c.rem.d)}</small>`:''}${(PG.log||[]).filter(l=>l.athlete_id===r.id&&l.due===c.due).map(l=>`<small>✓ Aviso automático enviado el ${fmtD(ds(new Date(l.sent_at)))}</small>`).join('')}${r.acc&&c.auto===false?'<small>Sin aviso automático</small>':''}${acLine(r)}
+  <div class="row"><button class="btn${act?'':' s'}" data-pg="paid" data-id="${esc(r.id)}">Ya ha pagado</button>${act?`<button class="btn s" data-pg="rem" data-id="${esc(r.id)}">Recordárselo</button>`:''}<button class="btn s" data-pg="edit" data-id="${esc(r.id)}">Editar</button>${acBtn(r)}</div>
   ${h.length?`<details class="nt"><summary>Pagos anteriores (${h.length})</summary>${h.slice().reverse().map(x=>`<p>${fmtL(x.d)}${x.tar?' · '+esc(x.tar):''}${x.amt!=null?' · '+eur(x.amt):''}</p>`).join('')}<button class="btn s" data-pg="undo" data-id="${esc(r.id)}">Deshacer el último</button></details>`:''}</div></div>`};
  el.innerHTML=`<div class="card"><h2>Pagos de tus clientes</h2><p class="sub">Esta pantalla solo la ves tú. ${PG.log?`A tu cliente le llega un mensaje automático en el chat ${C.ahead?`${C.ahead} ${C.ahead===1?'día':'días'} antes y `:''}el mismo día del pago.`:'Los avisos automáticos al cliente aún no están activados en Supabase.'}</p>
  <div class="pgk"><div><b>${eur(dueT)}</b><span>Por cobrar ahora (${due.length})</span></div><div><b>${eur(got)}</b><span>Cobrado en ${yr} (${np})</span></div></div>
@@ -1835,8 +1838,8 @@ function renderPagos(){const el=$('#v-pagos');if(!me||!chCoach()){el.innerHTML='
  ${PG.ed?'':'<div class="row" style="margin-top:12px"><button class="btn s" data-pg="new">Añadir cliente sin cuenta</button></div>'}</div>
  <div class="card"><div class="exh"><h2>Tus tarifas</h2>${PG.edT?'':'<button class="btn s" data-pg="tar">Editar</button>'}</div>
  ${PG.edT?`<form id="pg-tf">${(PG.tf||C.items).map(t=>`<div class="pgt"><label class="f">Nombre<input name="n_${esc(t.id)}" required maxlength="40" value="${esc(t.n)}"></label><label class="f">Meses<input name="m_${esc(t.id)}" type="number" inputmode="numeric" min="1" max="36" required value="${t.months}"></label><label class="f">Precio (€)<input name="p_${esc(t.id)}" inputmode="decimal" value="${esc(String(t.price??'').replace('.',','))}"></label><button class="btn d" type="button" data-pg="delt" data-id="${esc(t.id)}">Quitar esta tarifa</button></div>`).join('')}<div class="row" style="margin-bottom:12px"><button class="btn s" type="button" data-pg="addt">Añadir otra tarifa</button></div>
- <label class="f">Avisar con antelación (días)<input name="ahead" type="number" inputmode="numeric" min="0" max="60" required value="${C.ahead??7}"></label><div class="row" style="margin-top:12px"><button class="btn" type="submit">Guardar tarifas</button><button class="btn s" type="button" data-pg="cancel">Cancelar</button></div></form>`
- :C.items.map(t=>`<p class="pgl"><b>${esc(t.n)}</b><span>cada ${t.months===1?'mes':t.months+' meses'} · ${t.price!=null?eur(t.price):'sin precio'}</span></p>`).join('')}</div>`}
+ <label class="f">Avisar con antelación (días)<input name="ahead" type="number" inputmode="numeric" min="0" max="60" required value="${C.ahead??7}"></label>${AC.on?`<label class="f" style="margin-top:12px">Cortar el acceso solo tras estos días de retraso<input name="cut" type="number" inputmode="numeric" min="1" max="90" placeholder="Vacío: no se corta solo" value="${C.cut||''}"></label>`:''}<div class="row" style="margin-top:12px"><button class="btn" type="submit">Guardar tarifas</button><button class="btn s" type="button" data-pg="cancel">Cancelar</button></div></form>`
+ :C.items.map(t=>`<p class="pgl"><b>${esc(t.n)}</b><span>cada ${t.months===1?'mes':t.months+' meses'} · ${t.price!=null?eur(t.price):'sin precio'}</span></p>`).join('')+(AC.on?`<p class="pgl"><b>Corte de acceso</b><span>${C.cut?`solo, tras ${pgDays(C.cut)} de retraso`:'manual, lo cortas tú'}</span></p>`:'')}</div>`}
 /* resumen del pago dentro de la ficha del cliente */
 function pgFicha(){const el=$('#fi-pay');if(!el||!chCoach())return;const r=pgRows().find(x=>x.id===fiId);if(!r){el.innerHTML='';return}const t=r.c&&pgTar(r.c.tar),p=r.c?pgPrice(r.c):null,col={late:LVC.r,soon:LVC.y,ok:'var(--up)',none:'var(--mut)'}[r.st];
  el.innerHTML=`<div class="fsigs"><button class="fsig fwho" data-fpay="${esc(r.id)}"><span class="fdot" style="background:${col}"></span><div><b>Pago</b><small>${r.st==='none'?'Sin tarifa. Toca para ponerla':`${esc(t?t.n:'Tarifa')}${p!=null?' · '+eur(p):''} · <span style="color:${col};font-weight:700">${pgWhen(r.days)}</span>`}</small></div></button></div>`;
@@ -1860,15 +1863,19 @@ $('#v-pagos').addEventListener('click',ev=>{const b=ev.target.closest('[data-pg]
  else if(!r)return;
  else if(k==='edit'){PG.edT=false;PG.ed=id;renderPagos()}
  else if(k==='del')ask(`¿Quitar los pagos de ${r.n}? Se borra también su historial de pagos. Su cuenta y su plan no se tocan.`,async()=>{PG.ed=null;await pgDel(id);renderPagos()},'Quitar');
+ else if(k==='cut')acCut(id,r.n,'pago');
+ else if(k==='open')acOpen(id,r.n);
  else if(k==='rem')pgRemind(r);
  else if(k==='paid'){const c=r.c,t=pgTar(c.tar);if(!t){toast('Elige antes una tarifa en Editar');return}const p=pgPrice(c),nx=addMonths(c.due,t.months,c.day);
-  ask(`¿${r.n} ha pagado${p!=null?' '+eur(p):''}?\n\nSu próximo pago pasará al ${fmtL(nx)}.`,async()=>{const n={...c,due:nx,hist:[...(c.hist||[]),{d:today(),due:c.due,amt:p,tar:t.n}]};delete n.rem;await pgSave(id,n);renderPagos();toast('Pago apuntado')},'Sí, ha pagado','Cancelar','btn')}
+  ask(`¿${r.n} ha pagado${p!=null?' '+eur(p):''}?\n\nSu próximo pago pasará al ${fmtL(nx)}.`,async()=>{const n={...c,due:nx,hist:[...(c.hist||[]),{d:today(),due:c.due,amt:p,tar:t.n}]};delete n.rem;await pgSave(id,n);const x=AC.docs[id];if(x&&x.st==='off'&&x.why==='pago')await acSave(id,{st:'ok'});renderPagos();toast('Pago apuntado')},'Sí, ha pagado','Cancelar','btn')}
  else if(k==='undo'){const h=(r.c.hist||[]).slice(),l=h.pop();if(l)ask(`¿Deshacer el pago del ${fmtL(l.d)}? El próximo pago vuelve al ${fmtL(l.due)}.`,async()=>{await pgSave(id,{...r.c,due:l.due,day:Math.max(pd(l.due).getDate(),r.c.day||0),hist:h});renderPagos()},'Deshacer')}});
 $('#v-pagos').addEventListener('submit',async ev=>{ev.preventDefault();const f=ev.target,g=k=>(f.elements[k]?f.elements[k].value:'').trim();
  if(f.id==='pg-tf'){const items=pgTf().map(t=>({...t,months:Math.round(+t.months),price:pgNum(t.price)}));if(items.some(t=>Number.isNaN(t.price))){toast('Revisa los precios: solo números, por ejemplo 150 o 149,90');return}
-  PG.edT=false;await pgSave('tarifas',{v:2,items,ahead:Math.round(+g('ahead'))});renderPagos();toast('Tarifas guardadas');return}
+  const old=pgCfg().cut||null,cut=f.elements.cut?(Math.round(+g('cut'))||null):old,save=async()=>{PG.edT=false;await pgSave('tarifas',{v:2,items,ahead:Math.round(+g('ahead')),cut});renderPagos();toast('Tarifas guardadas')};
+  const hit=cut&&cut!==old?pgRows().filter(x=>x.acc&&acSt(x.id)==='ok'&&acLate(x.id,cut)):[];
+  if(hit.length)ask(`Con ${pgDays(cut)} de margen se quedan ya sin acceso: ${hit.map(x=>x.n).join(', ')}. ¿Guardar?`,save,'Sí, guardar');else await save();return}
  const id=f.dataset.pgf;if(!id)return;const price=pgNum(g('price'));if(Number.isNaN(price)){toast('Revisa el precio: solo números, por ejemplo 150 o 149,90');return}
- const old=PG.docs[id]||{},a=athletes.find(x=>x.id===id),dt=g('due');const n={...old,n:a?(a.name||a.email):g('n'),tar:g('tar'),price,due:dt,day:old.due===dt&&old.day?old.day:pd(dt).getDate(),hist:old.hist||[]};if(f.elements.auto)n.auto=f.elements.auto.checked;
+ const old=PG.docs[id]||{},a=athletes.find(x=>x.id===id),dt=g('due');const n={...old,n:a?(a.name||a.email):g('n'),tar:g('tar'),price,due:dt,day:old.due===dt&&old.day?old.day:pd(dt).getDate(),hist:old.hist||[]};if(f.elements.auto)n.auto=f.elements.auto.checked;if(f.elements.cutok)n.nocut=!f.elements.cutok.checked;
  PG.ed=null;if(!((PG.docs.tarifas||{}).items||[]).some(t=>t.id===n.tar))await pgSave('tarifas',{...clone(pgCfg()),v:2});await pgSave(id,n);renderPagos();toast('Guardado')});
 /* ---------- cuestionario inicial del cliente y lista de clientes del coach ----------
    docs col 'intake': id 'main' = respuestas del cliente {st:'draft'|'sent',step,a:{},ph:{},poses:[],adj:[],m:{},consent,sentAt};
@@ -1922,13 +1929,13 @@ const inkSkip=o=>!(o.coach&&o.coach.asked)&&!!(o.skip||(o.coach&&o.coach.skip));
 async function inkSkipSave(){if(isCoach()||uid!==me.id||S.intake.skip||!(ALTA_SIN||(me.user_metadata||{}).sin_cuestionario))return;const d={at:new Date().toISOString()};S.intake.skip=d;lsSave();inkPill();renderInkOwn();await op({op:'put',u:me.id,c:'intake',i:'skip',d})}
 function inkPending(){if(!me||!profile||isCoach()||uid!==me.id)return false;const m=S.intake.main,c=S.intake.coach;if((m&&m.st==='sent')||inkSkip(S.intake))return false;return!!(m||(c&&c.asked)||(profile.created_at||'')>=INK_FROM)}
 function inkPill(){const el=$('#inkpill');if(!el)return;
- if(isCoach()){const n=clNew();el.hidden=!n;if(n)el.innerHTML=`<span aria-hidden="true">📋</span>${n===1?'Tienes 1 cuestionario por revisar':`Tienes ${n} cuestionarios por revisar`}<u>Ver</u>`;const b=$('#cl-nb');if(b){b.hidden=!n;b.textContent=n}return}
+ if(isCoach()){const w=clMine().filter(a=>acSt(a.id)==='pend').length,n=clMine().filter(a=>acSt(a.id)==='pend'||clState(a.id)<2).length;el.hidden=!n;if(w)el.innerHTML=`<span aria-hidden="true">🔑</span>${w===1?'1 cliente nuevo espera que lo aceptes':`${w} clientes nuevos esperan que los aceptes`}<u>Ver</u>`;else if(n)el.innerHTML=`<span aria-hidden="true">📋</span>${n===1?'Tienes 1 cuestionario por revisar':`Tienes ${n} cuestionarios por revisar`}<u>Ver</u>`;const b=$('#cl-nb');if(b){b.hidden=!n;b.textContent=n}return}
  el.hidden=!inkPending();if(!el.hidden)el.innerHTML=`<span aria-hidden="true">📋</span>${S.intake.main?'Te falta terminar tu cuestionario inicial':'Rellena tu cuestionario inicial'}<u>${S.intake.main?'Seguir':'Empezar'}</u>`}
 $('#inkpill').addEventListener('click',()=>isCoach()?show('clientes'):inkOpen());
 function inkOpen(){const o=S.intake.main;ink.d=clone(o||{v:1,st:'draft',step:0,a:{},ph:{},poses:[],adj:[],m:{}});const a=ink.d.a;
  if(!o){a.nombre=(profile&&profile.name&&!profile.name.includes('@')?profile.name:'').trim();a.mail=me.email||''}
  ink.step=ink.d.st==='sent'?1:Math.min(ink.d.step||0,INK.length);ink.open=true;$('#ink').hidden=false;document.body.style.overflow='hidden';inkRender()}
-function inkClose(){clearTimeout(ink.h);if(ink.d&&ink.d.consent)inkSave();ink.open=false;ink.d=null;$('#ink').hidden=true;document.body.style.overflow='';inkPill();if(tab==='hist')renderHist()}
+function inkClose(){clearTimeout(ink.h);if(ink.d&&ink.d.consent)inkSave();ink.open=false;ink.d=null;$('#ink').hidden=true;document.body.style.overflow='';inkPill();if(ACC!=='ok'){accDraw();return}if(tab==='hist')renderHist()}
 function inkSave(){clearTimeout(ink.h);if(!ink.d||!ink.d.consent)return Promise.resolve(true);const d=clone(ink.d);d.savedAt=new Date().toISOString();S.intake.main=d;lsSave();return op({op:'put',u:me.id,c:'intake',i:'main',d})}
 const inkLater=()=>{clearTimeout(ink.h);ink.h=setTimeout(inkSave,900)};
 function inkField([k,l,t,o]){const a=ink.d.a,v=a[k]??'',id='iq-'+k;
@@ -2000,6 +2007,58 @@ function renderInkOwn(){const el=$('#ink-own');if(!el)return;const m=S.intake.ma
  el.innerHTML=`<div class="card"><h2>Mi cuestionario</h2><p class="sub">${m&&m.st==='sent'?'Enviado el '+fmtD(ds(new Date(m.sentAt)))+'. Si algo cambia, como una lesión o tu horario, corrígelo aquí.':'Todavía no lo has enviado.'}</p><button class="btn s" id="ink-re">${m&&m.st==='sent'?'Ver o cambiar respuestas':m?'Seguir':'Empezar'}</button></div>`}
 document.addEventListener('click',ev=>{if(ev.target.id==='ink-re')inkOpen()});
 
+/* ---------- acceso: aceptar clientes nuevos y cortar a quien no paga ----------
+   Quien manda es la base de datos (acceso.sql): sin acceso no entrega ni guarda nada. Esto es lo que se ve en pantalla.
+   Docs del coach, col 'acceso': 'config' {from} (lo crea el SQL) y <id de atleta> {st:'ok'|'off',why:'pago'|'otro'|'no',at,hold}.
+   hold = día hasta el que no actúa el corte automático. El margen está en pagos/tarifas {cut}. */
+let ACC='ok';/* lado cliente: 'ok', 'pend', 'off' o 'pago' */
+const accKey=()=>LS+'_acc_'+me.id;
+const accCut=()=>ACC==='off'||ACC==='pago';
+async function accLoad(){ACC='ok';if(!me||isCoach())return;try{const c=localStorage.getItem(accKey());if(c)ACC=c}catch(e){}
+ try{const{data,error}=await sb.rpc('my_access');if(!error&&data)ACC=data;else if(error&&(error.code==='PGRST202'||error.code==='42883'))ACC='ok';else return;localStorage.setItem(accKey(),ACC)}catch(e){}}
+/* antes de cada descarga mira si el acceso ha cambiado; false = no hay nada que descargar */
+async function accPull(){if(!me||!profile||isCoach())return true;const o=ACC;await accLoad();if(o===ACC)return!accCut();
+ if(ACC==='ok'){location.reload();return false}
+ if(accCut()){if(ink.open){ink.d=null;inkClose()}chClose();CH.open=false;$('#chat').hidden=true;document.body.style.overflow='';$('#dlg').style.display='none';accWipe();accDraw();chBadge();chLoad();return false}
+ accDraw();return true}
+/* quita del móvil la copia del plan. Los entrenos a medias y lo que falta por subir se conservan */
+function accWipe(){try{localStorage.removeItem(LS+'_'+me.id)}catch(e){}}
+function accDraw(){if(!me||ACC==='ok')return;$('#auth').hidden=false;$('#app').hidden=true;const n=CH.ok?chUnread(me.id):0,q=ACC==='pend'&&inkPending(),sent=S.intake.main&&S.intake.main.st==='sent';
+ const[t,p]=ACC==='pend'?['Ya tienes tu cuenta',q?'Rellena tu cuestionario inicial. Cuando tu coach te acepte, podrás entrar.':(sent?'Tu cuestionario está enviado. ':'')+'Tu coach tiene que aceptarte. En cuanto lo haga, podrás entrar.']
+  :ACC==='pago'?['Tu acceso está en pausa','Tienes pendiente renovar tu tarifa. En cuanto tu coach confirme el pago, vuelves a entrar. Tus entrenos y tus datos siguen guardados.']
+  :['Tu acceso está en pausa','Escribe a tu coach si crees que es un error. Tus datos siguen guardados.'];
+ $('#auth-box').innerHTML=`<img src="logo.png" alt="AJ Correa Coach" class="alogo"><h1>${t}</h1><p class="sub">${p}</p><div style="display:grid;gap:10px;margin-top:18px">${q?`<button class="btn" data-acc="ink">${S.intake.main?'Seguir con el cuestionario':'Rellenar el cuestionario'}</button>`:''}${CH.ok?`<button class="btn${q?' s':''}" data-acc="chat">Escribir a mi coach${n?` (${n} sin leer)`:''}</button>`:''}<button class="btn s" data-acc="again">Comprobar de nuevo</button><button class="btn s" data-acc="out">Cerrar sesión</button></div>`}
+$('#auth').addEventListener('click',async ev=>{const b=ev.target.closest('[data-acc]');if(!b)return;const k=b.dataset.acc;if(k==='ink')inkOpen();else if(k==='chat')chOpenTo(me.id);else if(k==='out')ask('¿Cerrar sesión en este dispositivo?',logout,'Cerrar sesión');
+ else{b.disabled=true;await pull();if(ACC!=='ok'){accDraw();toast('Todavía no tienes acceso')}}});
+/* si entra sin cuestionario, avisa al coach por el chat de que hay alguien esperando */
+function accHello(){if(ACC==='pend'&&mode==='db'&&CH.ok&&!inkPending()&&!CH.msgs.some(m=>m.sender_id===me.id))inkTell('🔑 Ya he creado mi cuenta. ¿Me das acceso?')}
+
+/* lado coach. AC.on: null = aún no se sabe, false = falta ejecutar acceso.sql */
+let AC={docs:{},on:null};
+async function acLoad(){if(!sb||!isCoach())return;const{data,error}=await sb.from('docs').select('id,data').eq('user_id',me.id).eq('col','acceso');if(error)return;const n={};for(const r of data)n[r.id]=r.data;
+ for(const o of qGet())if(o.u===me.id&&o.c==='acceso')n[o.i]=o.d;AC.docs=n;AC.on=!!n.config;acDraw()}
+function acDraw(){inkPill();if(tab==='clientes')renderClientes();if(tab==='pagos'&&!PG.ed&&!PG.edT)renderPagos();if(fiId)acFicha()}
+async function acSave(id,d){AC.docs[id]={...d,at:new Date().toISOString()};const ok=await op({op:'put',u:me.id,c:'acceso',i:id,d:AC.docs[id]});acDraw();return ok}
+const pgDays=n=>n+(n===1?' día':' días');
+/* mismas reglas que access_of() en acceso.sql */
+function acLate(id,cut){const c=PG.docs[id],x=AC.docs[id];return!!(cut&&c&&c.due&&!c.nocut&&today()>=addD(c.due,cut)&&!(x&&x.hold&&today()<=x.hold))}
+function acSt(id){if(!AC.on)return'ok';const x=AC.docs[id],a=athletes.find(y=>y.id===id);if(!a)return'ok';if(x&&x.st==='off')return x.why==='pago'?'pago':'off';
+ if(!(x&&x.st==='ok')&&Date.parse(a.created_at)>=Date.parse(AC.docs.config.from))return'pend';return acLate(id,pgCfg().cut)?'pago':'ok'}
+const acTag=x=>x==='pend'?['Por aceptar','n']:x==='ok'?null:['Sin acceso','no'];
+function acLine(r){if(!r.acc||!AC.on)return'';const s=acSt(r.id),cut=pgCfg().cut,h=(AC.docs[r.id]||{}).hold;if(s==='pago'||s==='off')return'<small style="color:var(--down,#ef4444);font-weight:700">🔒 Sin acceso a la app</small>';
+ if(s==='ok'&&cut&&r.st==='late'&&!r.c.nocut){const a=addD(r.c.due,cut),d=h&&addD(h,1)>a?addD(h,1):a;return`<small>Se le corta el acceso el ${fmtD(d)}</small>`}return''}
+function acBtn(r){if(!r.acc||!AC.on)return'';const s=acSt(r.id);return s==='pago'||s==='off'?`<button class="btn s" data-pg="open" data-id="${esc(r.id)}">Devolver acceso</button>`:s==='ok'&&r.st==='late'?`<button class="btn d" data-pg="cut" data-id="${esc(r.id)}">Cortar acceso</button>`:''}
+function acFicha(){const el=$('#fi-acc'),e2=$('#fi-cut');if(!el||!fiId)return;const s=acSt(fiId);
+ el.innerHTML=s==='pend'?'<div class="note" style="margin-top:12px">Ha creado su cuenta y espera que lo aceptes. Hasta entonces solo puede rellenar el cuestionario y escribirte.</div><div class="fi-act"><button class="btn" data-fi="acc">Aceptar</button><button class="btn d" data-fi="no">No aceptar</button></div>'
+  :s==='ok'?'':`<div class="note" style="margin-top:12px">🔒 Sin acceso a la app${s==='pago'?' por el pago':''}. Sus datos siguen guardados y puede escribirte por el chat.</div><div class="fi-act"><button class="btn" data-fi="open">Devolver acceso</button></div>`;
+ e2.innerHTML=AC.on&&s==='ok'?'<div class="fi-act" style="margin-top:28px"><button class="btn d" data-fi="cut">Cortar acceso a la app</button></div>':''}
+const acDone=(ok,t)=>{if(ok)toast(t)};/* sin conexión ya avisa op() */
+function acAccept(id,n){ask(`¿Aceptar a ${n}? Podrá entrar en la app y le llegará un mensaje tuyo por el chat para avisarle.`,async()=>{if(!await acSave(id,{st:'ok'}))return;toast('Aceptado: ya puede entrar');
+ if(CH.ok)try{const{data,error}=await sb.from('messages').insert({athlete_id:id,sender_id:me.id,body:'✅ Ya tienes acceso a la app. ¡A por todas! 💪'}).select().single();if(!error){if(!CH.msgs.some(x=>x.id===data.id))CH.msgs.push(data);chPushSend(data.id)}}catch(e){}},'Aceptar','Cancelar','btn')}
+function acCut(id,n,why){ask(`¿${why==='no'?'No aceptar a':'Cortar el acceso a'} ${n}? ${why==='no'?'No podrá entrar en la app.':'No podrá ver su plan ni apuntar nada. No se borra nada y se lo puedes devolver cuando quieras.'} Podrá seguir escribiéndote por el chat privado.`,async()=>acDone(await acSave(id,{st:'off',why}),why==='no'?'No aceptado':'Acceso cortado'),why==='no'?'No aceptar':'Cortar acceso')}
+/* si el corte automático volvería a echarle hoy mismo, se le dan 7 días más */
+function acOpen(id,n){const more=acLate(id,pgCfg().cut),h=addD(today(),7);ask(`¿Devolver el acceso a ${n}?${more?`\n\nSu pago sigue pendiente: tendrá acceso hasta el ${fmtL(h)}. Si ya ha pagado, cancela y pulsa «Ya ha pagado» en Pagos.`:''}`,async()=>acDone(await acSave(id,{st:'ok',...(more?{hold:h}:{})}),'Acceso devuelto'),'Devolver acceso','Cancelar','btn')}
+
 /* clientes (solo coach) */
 let CL={};
 async function loadIntakes(){if(!sb||!isCoach())return;const o={};for(let f=0;;f+=500){const{data,error}=await sb.from('docs').select('user_id,id,data').eq('col','intake').order('user_id').order('id').range(f,f+499);if(error)return;for(const r of data)(o[r.user_id]=o[r.user_id]||{})[r.id]=r.data;if(data.length<500)break}CL=o;inkPill();if(tab==='clientes')renderClientes()}
@@ -2013,14 +2072,15 @@ const clIni=n=>n.split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase()
 const invUrl=sin=>location.origin+location.pathname+'?alta='+(sin?'cliente':'1');
 const invTxt=sin=>sin?`¡Hola! Ya tengo lista la app donde vamos a llevar tu seguimiento 💪\n\nAbre este enlace y crea tu cuenta:\n${invUrl(true)}\n\nNo tienes que rellenar ningún cuestionario. Cuando entres, avísame.`:`¡Hola! Te doy la bienvenida al equipo 💪\n\n1. Abre este enlace y crea tu cuenta:\n${invUrl()}\n\n2. Rellena tu cuestionario inicial.\n\nCon tus respuestas te preparo el plan a medida.`;
 function renderClientes(){if(!isCoach()){show('log');return}
- const L=clMine().map(a=>({a,s:clState(a.id),n:clName(a)})).sort((x,y)=>x.s-y.s||x.n.localeCompare(y.n,'es'));
- $('#cl-list').innerHTML=L.length?`<div class="fsigs">${L.map(({a,s,n})=>{const m=(CL[a.id]||{}).main;const sub=s<2||s===5?(m.a.obj||''):s===2?`Va por el paso ${Math.max(1,m.step||1)} de ${INK.length}`:s===3?'Aún no ha abierto el cuestionario':inkSkip(CL[a.id]||{})?'Ya era cliente: no tiene que rellenarlo':'Pídeselo desde su ficha';
-  return`<button class="fsig clr" data-cl="${esc(a.id)}"><span class="av">${esc(clIni(n))}</span><div><b>${esc(n)}</b><small>${esc(sub.length>70?sub.slice(0,70)+'…':sub)}</small></div><span class="clt ${CLS[s][1]}">${CLS[s][0]}</span></button>`}).join('')}</div>`:'<p class="empty">Todavía no tienes clientes. Mándales la invitación de arriba.</p>'}
+ const L=clMine().map(a=>({a,s:clState(a.id),n:clName(a),x:acSt(a.id)})).sort((x,y)=>(y.x==='pend')-(x.x==='pend')||x.s-y.s||x.n.localeCompare(y.n,'es'));
+ $('#cl-acc').innerHTML=AC.on?'<p class="note">Quien cree una cuenta nueva no entra hasta que tú lo aceptes, aunque tenga el enlace.</p>':AC.on===false?'<p class="note">Para aceptar a los clientes nuevos y poder cortar el acceso falta activar el control de acceso en Supabase.</p>':'';
+ $('#cl-list').innerHTML=L.length?`<div class="fsigs">${L.map(({a,s,n,x})=>{const m=(CL[a.id]||{}).main;const sub=s<2||s===5?(m.a.obj||''):s===2?`Va por el paso ${Math.max(1,m.step||1)} de ${INK.length}`:s===3?'Aún no ha abierto el cuestionario':inkSkip(CL[a.id]||{})?'Ya era cliente: no tiene que rellenarlo':'Pídeselo desde su ficha';
+  return`<button class="fsig clr" data-cl="${esc(a.id)}"><span class="av">${esc(clIni(n))}</span><div><b>${esc(n)}</b><small>${esc(sub.length>70?sub.slice(0,70)+'…':sub)}</small></div><span class="clt ${acTag(x)?acTag(x)[1]:CLS[s][1]}">${acTag(x)?acTag(x)[0]:CLS[s][0]}</span></button>`}).join('')}</div>`:'<p class="empty">Todavía no tienes clientes. Mándales la invitación de arriba.</p>'}
 function fiAns(f,d){const[k,,t]=f,v=d.a[k];if(v==null||v==='')return'';return t==='scale'?v+' / 10':t==='date'?pd(v).toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'}):t==='num'?v+' '+f[3].u:String(v)}
 let fiId=null;
 function fiOpen(id){fiId=id;fiRender();$('#ficha').hidden=false;document.body.style.overflow='hidden';$('#ficha .ink-b').scrollTop=0}
 function fiClose(){fiId=null;$('#ficha').hidden=true;document.body.style.overflow=''}
-function fiRender(){fiDraw();pgFicha()}
+function fiRender(){fiDraw();pgFicha();acFicha()}
 function fiDraw(){const a=athletes.find(x=>x.id===fiId);if(!a)return;const s=clState(a.id),d=(CL[a.id]||{}).main,n=clName(a),sent=d&&d.st==='sent';
  let b='';if(sent){const g=inkAge(d.a.nac),tel=String(d.a.tel||'').replace(/[^\d+]/g,''),wa=tel.replace(/^\+|^00/,'');const al=[];
   if(g!=null&&g<18)al.push('Es menor de edad: necesitas el permiso de su madre, padre o tutor.');if(num(d.a.animo)!=null&&num(d.a.animo)<=3)al.push(`Ha puesto un ${esc(d.a.animo)} en estado anímico. Habla con esta persona antes de empezar.`);
@@ -2032,13 +2092,13 @@ function fiDraw(){const a=athletes.find(x=>x.id===fiId);if(!a)return;const s=clS
     return(im('📸 Fotos iniciales',ph)||'<h3>📸 Fotos iniciales</h3><p class="sub">No ha subido fotos.</p>')+(ms.length?`<h3>Medidas</h3><div class="fi-c"><dl>${ms.map(([k,l])=>`<div><dt>${esc(l)}</dt><dd>${esc(d.m[k])} cm</dd></div>`).join('')}</dl></div>`:'')}
    return`<h3>${q.ic} ${esc(q.t)}</h3><div class="fi-c"><dl>${r}</dl></div>`+(q.f.some(f=>f[2]==='files')?im('Dieta o rutina que ha adjuntado',(d.adj||[]).map((p,i)=>[p,'Adjunto '+(i+1)])):'')}).join('')}`}
  else b=`<p class="ink-lead">${s===2?'Está rellenando el cuestionario. Verás sus respuestas aquí cuando lo envíe.':s===3?'Verá el cuestionario al abrir la app.':inkSkip(CL[a.id]||{})?'Entra en la app sin cuestionario. Si algún día quieres sus respuestas, pídeselo aquí.':'Este cliente entró antes de tener el cuestionario.'}</p><div class="fi-act">${s===4?'<button class="btn" data-fi="ask">Pedirle el cuestionario</button>':'<button class="btn s" data-fi="skip">Quitarle el cuestionario</button>'}<button class="btn s" data-fi="plan">Hacer su plan</button>${CH.ok?'<button class="btn s" data-fi="chat">Chat</button>':''}</div><div id="fi-pay"></div>`;
- $('#ficha').innerHTML=`<div class="ink-h"><div><b>Ficha de cliente</b><small>${sent?'Enviado el '+fmtD(ds(new Date(d.sentAt))):esc(a.email||'')}</small></div><button class="ink-x" data-fi="x">Cerrar</button></div><div class="ink-b"><div class="ink-w"><span class="clt ${CLS[s][1]}">${CLS[s][0]}</span><h2 style="margin-top:12px">${esc(n)}</h2>${b}</div></div>`;phFill($('#ficha'))}
+ $('#ficha').innerHTML=`<div class="ink-h"><div><b>Ficha de cliente</b><small>${sent?'Enviado el '+fmtD(ds(new Date(d.sentAt))):esc(a.email||'')}</small></div><button class="ink-x" data-fi="x">Cerrar</button></div><div class="ink-b"><div class="ink-w"><span class="clt ${CLS[s][1]}">${CLS[s][0]}</span><h2 style="margin-top:12px">${esc(n)}</h2><div id="fi-acc"></div>${b}<div id="fi-cut"></div></div></div>`;phFill($('#ficha'))}
 function fiText(a){const d=CL[a.id].main,o=['CUESTIONARIO INICIAL: '+clName(a)];const g=inkAge(d.a.nac);if(g!=null)o.push('Edad: '+g+' años');for(const q of INK){const r=q.f.filter(f=>f[1]&&f[2]!=='files'&&inkVis(f,d.a)).map(f=>[f[1],fiAns(f,d)]).filter(x=>x[1]);if(r.length)o.push('\n'+q.t.toUpperCase(),...r.map(x=>'- '+x[0]+': '+x[1]))}
  const ms=DEF_MEDS.filter(([k])=>num(d.m&&d.m[k])!=null);if(ms.length)o.push('\nMEDIDAS',...ms.map(([k,l])=>`- ${l}: ${d.m[k]} cm`));return o.join('\n')}
 async function clip(t,ok){try{await navigator.clipboard.writeText(t);toast(ok)}catch(e){toast('No se pudo copiar')}}
 async function clSet(id,p){const d={...((CL[id]||{}).coach||{}),...p};(CL[id]=CL[id]||{}).coach=d;if(id===uid)S.intake.coach=d;await op({op:'put',u:id,c:'intake',i:'coach',d});inkPill();renderClientes();if(fiId===id)fiRender()}
 $('#ficha').addEventListener('click',async ev=>{const l=ev.target.closest('[data-lb]');if(l){lbOpen(l.dataset.lb,l.dataset.cap);return}const b=ev.target.closest('[data-fi]');if(!b)return;const id=fiId,a=athletes.find(x=>x.id===id),k=b.dataset.fi;
- if(k==='x')fiClose();else if(k==='ready'){await clSet(id,{ready:new Date().toISOString()});toast('Marcado como plan listo')}else if(k==='unready')clSet(id,{ready:null});
+ if(k==='x')fiClose();else if(k==='acc')acAccept(id,clName(a));else if(k==='no')acCut(id,clName(a),'no');else if(k==='cut')acCut(id,clName(a),'otro');else if(k==='open')acOpen(id,clName(a));else if(k==='ready'){await clSet(id,{ready:new Date().toISOString()});toast('Marcado como plan listo')}else if(k==='unready')clSet(id,{ready:null});
  else if(k==='ask'){await clSet(id,{asked:new Date().toISOString(),skip:null});toast('Lo verá al abrir la app')}else if(k==='skip'){await clSet(id,{skip:new Date().toISOString(),asked:null});toast('Ya no le saldrá el cuestionario')}else if(k==='copy')clip(fiText(a),'Respuestas copiadas');
  else if(k==='chat'){fiClose();chOpenTo(id)}else if(k==='plan'){fiClose();if(id!==uid)await switchTo(id);show('plan');scrollTo({top:0})}});
 $('#v-clientes').addEventListener('click',async ev=>{const c=ev.target.closest('[data-cl]');if(c){fiOpen(c.dataset.cl);return}
@@ -2060,7 +2120,7 @@ $('#date').value=cur.date;
  const{data}=await sb.auth.getSession();
  if(data.session&&authMode!=='new')start(data.session.user);else if(authMode==='new'&&!data.session){authMode='reset';renderAuth('El enlace ha caducado o ya se usó. Escribe tu email y te mandamos otro.')}else if(authMode==='new')renderAuth();else if(!data.session&&authMode!=='reset')renderAuth();
  addEventListener('online',()=>{flushQ();pull()});
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me){pull();chLoad();pgLoad()}});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me){pull();chLoad();pgLoad();acLoad()}});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me){pull();chLoad();if(isCoach())loadAthletes().then(loadIntakes)}});
  setInterval(()=>{if(document.visibilityState==='visible'&&me&&!typing())pull()},90000);
  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

@@ -36,8 +36,13 @@ Deno.serve(async (req) => {
 
   const { data: profs } = await sb.from("profiles").select("id,role");
   const coaches = (profs ?? []).filter((p) => p.role === "coach").map((p) => p.id);
-  const to = [...new Set(m.athlete_id ? [m.athlete_id, ...coaches] : (profs ?? []).map((p) => p.id))]
+  let to = [...new Set(m.athlete_id ? [m.athlete_id, ...coaches] : (profs ?? []).map((p) => p.id))]
     .filter((x) => x !== m.sender_id);
+  // Grupo del equipo: no avisa a quien no tiene acceso (acceso.sql).
+  if (!m.athlete_id) {
+    const st = await Promise.all(to.map((u) => sb.rpc("access_of", { u })));
+    to = to.filter((_, i) => st[i].error || st[i].data === "ok");
+  }
   if (!to.length) return out({ sent: 0 });
 
   const { data: subs } = await sb.from("push_subs").select("endpoint,user_id,sub").in("user_id", to);

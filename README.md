@@ -33,3 +33,10 @@ Pestaña «Pagos», solo para el coach: tarifa y próximo pago de cada cliente, 
 Se guarda en los datos del propio coach (`docs`, col `pagos`), así que los atletas no pueden leerlo. 
 Avisos automáticos al cliente: pega `pagos.sql` en Supabase > SQL Editor y pulsa Run, y vuelve a desplegar `chat-push` con el código actualizado para que también suene el móvil.
 Cada mañana la base de datos escribe al cliente por el chat unos días antes del pago y el mismo día.
+
+## Control de acceso
+Pega `acceso.sql` en Supabase > SQL Editor y pulsa Run (después de `setup.sql`, `chat.sql` y `pagos.sql`). Hasta entonces la app funciona como siempre.
+- Las cuentas nuevas esperan a que el coach las acepte en «Clientes». Mientras, solo pueden rellenar el cuestionario y escribirle.
+- «Cortar acceso» en Pagos o en la ficha. Marcar «Ya ha pagado» lo devuelve. En «Tus tarifas» se puede poner un corte automático tras X días de retraso.
+- Lo aplica la base de datos (reglas RLS), no solo la pantalla, y no borra nada. Se guarda en los docs del coach, col `acceso`.
+- Vuelve a desplegar `chat-push` para que los avisos del grupo no lleguen a quien no tiene acceso.
