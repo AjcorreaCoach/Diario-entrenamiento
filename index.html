@@ -220,6 +220,7 @@ nav button .nb{display:inline-block;margin-inline-start:6px;min-width:20px;borde
   <div class="slab" id="slab"></div>
   <div class="kpis" id="kpis"></div>
   <button class="fpill" id="fatpill" hidden></button>
+  <button class="fpill chkp" id="draftpill" hidden></button>
   <button class="fpill chkp" id="chkpill" hidden></button>
   <button class="fpill chkp" id="pagpill" hidden></button>
   <button class="fpill" id="inkpill" hidden></button>
@@ -502,13 +503,26 @@ const curDay=()=>curBlock().days.find(d=>d.id===cur.day);
 function nextDay(){const b=curBlock();const l=sessList().filter(s=>s.date<=cur.date);const ids=b.days.map(d=>d.id);if(!l.length)return ids[0];const i=ids.indexOf(l[l.length-1].day);return ids[(i+1)%ids.length]||ids[0]}
 const sid=()=>cur.date+'_'+cur.day;
 function loadDraft(){
- const ex=S.sessions[sid()];let dr=null;try{dr=JSON.parse(localStorage.getItem(LS+'_draft')||'null')}catch(e){}
- draft=(dr&&dr.date===cur.date&&dr.day===cur.day&&!ex)?dr:ex?clone(ex):{date:cur.date,day:cur.day,ex:{},notes:''};
+ const ex=S.sessions[sid()];const dr=drGet()[drKey()];
+ draft=(dr&&!ex)?dr:ex?clone(ex):{date:cur.date,day:cur.day,ex:{},notes:''};
  if(!draft.ex)draft.ex={};
  $('#snotes').value=draft.notes||'';$('#dur').value=draft.dur??'';
  $('#bw').value=draft.bw??(S.body[cur.date]?S.body[cur.date].kg:'');
 }
-const storeDraft=()=>{try{localStorage.setItem(LS+'_draft',JSON.stringify(draft))}catch(e){}};
+// Un borrador por cuenta, fecha y sesión: empezar otro entreno no pisa el que quedó sin guardar.
+const drKey=()=>uid+'|'+sid();const drTouched=new Set();
+function drGet(){let m={};try{m=JSON.parse(localStorage.getItem(LS+'_drafts')||'{}')||{};
+ const o=JSON.parse(localStorage.getItem(LS+'_draft')||'null');if(o&&o.date&&o.day&&me){const k=me.id+'|'+o.date+'_'+o.day;if(!m[k])m[k]=o;localStorage.setItem(LS+'_drafts',JSON.stringify(m));localStorage.removeItem(LS+'_draft')}}catch(e){}return m}
+const drSet=m=>{try{localStorage.setItem(LS+'_drafts',JSON.stringify(m))}catch(e){}};
+const drDel=k=>{const m=drGet();delete m[k];drSet(m);draftPill()};
+const drSets=d=>Object.values(d.ex||{}).reduce((a,e)=>a+(e.sets||[]).filter(x=>x&&num(x.r)>0).length,0);
+function storeDraft(){if(S.sessions[sid()]||!cur.day)return;const m=drGet(),old=addD(today(),-60);for(const k in m)if(m[k].date<old)delete m[k];m[drKey()]=draft;drTouched.add(drKey());drSet(m);draftPill()}
+const drPending=()=>Object.entries(drGet()).filter(([k,d])=>k.startsWith(uid+'|')&&!drTouched.has(k)&&!S.sessions[d.date+'_'+d.day]&&drSets(d)&&blockFor(d.date).days.some(x=>x.id===d.day)).map(x=>x[1]).sort((a,b)=>a.date<b.date?1:-1);
+function draftPill(){const el=$('#draftpill');if(!el||!S.cfg)return;const d=drPending()[0];el.hidden=!d;if(d)el.innerHTML=`<span aria-hidden="true">⚠️</span>Tienes un entreno sin guardar: ${esc(dayName(d))} del ${fmtD(d.date)} (${drSets(d)} serie${drSets(d)>1?'s':''})<u>Revisar</u>`}
+$('#draftpill').addEventListener('click',()=>{const d=drPending()[0];if(!d)return;
+ const go=()=>{cur.date=d.date;cur.day=d.day;$('#date').value=d.date;loadDraft();show('log');renderLog();$('#tot').scrollIntoView({block:'center'})};
+ ask(`${dayName(d)} del ${fmtD(d.date)}, series apuntadas sin guardar: ${drSets(d)}.\n\nÁbrelo, revísalo y pulsa Guardar sesión.`,go,'Abrir entreno','Ahora no','btn');
+});
 function renderDays(){
  const b=curBlock();if(!b.days.find(d=>d.id===cur.day))cur.day=null;const nd=nextDay();const wk=weekOf(cur.date);
  $('#wkinfo').textContent=wk>=1?`Semana ${wk} de ${S.cfg.total} · ${b.n}`:`Antes del inicio de la temporada · ${b.n}`;
@@ -606,8 +620,8 @@ $('#tot').addEventListener('click',async ev=>{if(ev.target.id!=='save')return;
   if(sets.length||(d.adj||'').trim()){out.ex[e.id]={n:e.n,m:e.m,sets};if((d.adj||'').trim())out.ex[e.id].adj=d.adj.trim();n+=sets.length}}
  if(!n){toast('Apunta al menos una serie');return}
  ev.target.disabled=true;
- const up=await saveSession(sid(),out);if(bw)await saveBody(cur.date,{date:cur.date,kg:bw});
- try{localStorage.removeItem(LS+'_draft')}catch(e){}
+ const dk=drKey();const up=await saveSession(sid(),out);if(bw)await saveBody(cur.date,{date:cur.date,kg:bw});
+ drDel(dk);
  toast(up?'Sesión guardada':'Sesión guardada en este dispositivo. Se subirá a la nube al volver la conexión');hype('Well done!','Sesión guardada · '+(out.dayN||''),true);refresh();scrollTo({top:0});
 });
 
@@ -809,7 +823,7 @@ function renderHist(){renderInkOwn();
 }
 $('#hist').addEventListener('click',ev=>{
  const e=ev.target.closest('[data-ed]');if(e){const s=S.sessions[e.dataset.ed];if(!s)return;cur.date=s.date;cur.day=s.day;$('#date').value=s.date;loadDraft();show('log');return}
- const d=ev.target.closest('[data-del]');if(d){const s=S.sessions[d.dataset.del];if(!s)return;ask(`¿Borrar la sesión ${dayName(s)} del ${fmtD(s.date)}? No se puede deshacer.`,async()=>{await delSession(d.dataset.del);toast('Sesión borrada');refresh()},'Borrar')}
+ const d=ev.target.closest('[data-del]');if(d){const s=S.sessions[d.dataset.del];if(!s)return;ask(`¿Borrar la sesión ${dayName(s)} del ${fmtD(s.date)}? No se puede deshacer.`,async()=>{drDel(uid+'|'+d.dataset.del);await delSession(d.dataset.del);toast('Sesión borrada');refresh()},'Borrar')}
 });
 function csv(){
  const q=v=>{v=String(v??'');return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
@@ -1453,7 +1467,7 @@ $('#p-nutri').addEventListener('click',async ev=>{
  const id=sel.id;await nvStore(c);nvSel=Math.max(0,nutriVs().findIndex(v=>(v.id||null)===(id||null)));renderNutriEd();toast('Dieta guardada')});
 
 /* ---------- cabecera ---------- */
-function renderHeader(){
+function renderHeader(){draftPill();
  const l=sessList();const tw=S.cfg.total;const cw=weekOf(today());
  let w=1,seg='';const cols=['#c4b5fd','#8b5cf6','#ffffff','#7a7c85','#a78bfa'];
  S.cfg.blocks.forEach((b,i)=>{const len=Math.max(0,Math.min(b.w,tw-w+1));seg+=`<i style="width:${len/tw*100}%;background:${cols[i%cols.length]};opacity:${i%2?.9:.75}" title="${esc(b.n)}"></i>`;w+=b.w});
