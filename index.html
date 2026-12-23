@@ -69,6 +69,8 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .ex.injd{border-color:var(--down);box-shadow:inset 4px 0 0 var(--down)}input.injd,textarea.injd{border-color:var(--down);color:var(--down);font-weight:600}
 td.injd{background:color-mix(in srgb,var(--down) 12%,transparent)}
 .note.injd{border:1px solid var(--down);color:var(--ink);margin-bottom:12px}.note.injd b{color:var(--down)}
+.lk{background:none;border:0;padding:0;min-height:44px;color:var(--ord);font:600 14px Outfit,sans-serif;cursor:pointer}
+.swp{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 12px;font-size:13px;color:var(--mut);margin-top:4px}.swp b{color:var(--ink)}
 details.nt summary{font-size:13px;color:var(--mut);cursor:pointer;min-height:28px}
 details.nt p{font-size:14px;margin:4px 0 8px}
 .sets{display:grid;grid-template-columns:52px minmax(0,1fr) minmax(0,1fr) minmax(0,.7fr);gap:6px;align-items:center;margin-top:8px}
@@ -264,6 +266,7 @@ nav button .nb{display:inline-block;margin-inline-start:6px;min-width:20px;borde
   </div>
   <p class="sub" id="wkinfo" style="margin-top:8px"></p>
   <div class="chips" id="days"></div>
+  <div id="skip"></div>
   <div id="injnote"></div>
   <div id="exs"></div>
   <label class="f" style="margin-top:6px">Notas de la sesión (sensaciones, sueño, energía…)<textarea id="snotes"></textarea></label>
@@ -515,13 +518,14 @@ const exSets=(s,id)=>(s.ex&&s.ex[id]&&s.ex[id].sets||[]).filter(x=>num(x.r)>0);
 function bestOf(sets){if(!sets.length)return null;const ts=sets.find(x=>x.t==='TS');const pick=ts||sets.reduce((a,b)=>e1(num(b.kg),num(b.r))>e1(num(a.kg),num(a.r))?b:a);
  return{kg:num(pick.kg)||0,r:num(pick.r),e:e1(num(pick.kg),num(pick.r)),reps:sets.reduce((a,x)=>a+num(x.r),0)}}
 let HC={};const history=id=>HC[id]||(HC[id]=sessList().filter(s=>exSets(s,id).length).map(s=>({s,b:bestOf(exSets(s,id))})));
-function prevFor(id,date,skip){const h=history(id).filter(x=>x.s.date<date&&x.s!==skip);return h.length?h[h.length-1]:null}
+// Lo hecho como sustituto puntual cuenta en Progreso, pero no es la referencia del ejercicio cuando toca en el plan.
+function prevFor(id,date,skip,sub){const h=history(id).filter(x=>x.s.date<date&&x.s!==skip&&(sub||!x.s.ex[id].sub));return h.length?h[h.length-1]:null}
 // Lesiones: si la nota del ejercicio o la de la sesión habla de una lesión, se marca en rojo y se avisa la siguiente vez que toca.
 const injured=t=>/\blesion/.test(nrm(t||'').replace(/\b(sin|ningun[ao]?|no (hay|tengo|hubo|es)|recuperad[oa] de|prevenir|evitar)( (la|una|mi|ninguna|mas))? lesion\w*/g,' '));
 const injEx=(s,id)=>!!(s.ex&&s.ex[id]&&injured(s.ex[id].adj))||injured(s.notes);
 // Última vez que se apuntó el ejercicio, aunque ese día no se hiciera ninguna serie: solo si fue con lesión.
-function injPrev(id,date,skip){const l=sessList().filter(s=>s.date<date&&s!==skip&&s.ex&&s.ex[id]);const s=l[l.length-1];if(!s||!injEx(s,id))return null;
- const ok=history(id).filter(x=>x.s.date<s.date&&!injEx(x.s,id));return{s,ok:ok[ok.length-1]||null}}
+function injPrev(id,date,skip,sub){const l=sessList().filter(s=>s.date<date&&s!==skip&&s.ex&&s.ex[id]&&(sub||!s.ex[id].sub));const s=l[l.length-1];if(!s||!injEx(s,id))return null;
+ const ok=history(id).filter(x=>x.s.date<s.date&&!injEx(x.s,id)&&(sub||!x.s.ex[id].sub));return{s,ok:ok[ok.length-1]||null}}
 const vol=sets=>sets.reduce((a,x)=>a+(num(x.kg)||0)*(num(x.r)||0),0);
 const setStr=sets=>sets.map(x=>(num(x.kg)?f1(num(x.kg)):'—')+'×'+num(x.r)).join(' · ');
 const loggedIds=()=>{const o=new Set();for(const s of sessList())for(const id in s.ex||{})if(exSets(s,id).length)o.add(id);return o};
@@ -530,12 +534,29 @@ const loggedIds=()=>{const o=new Set();for(const s of sessList())for(const id in
 let cur={date:today(),day:null};let draft=null;
 const curBlock=()=>blockFor(cur.date);
 const curDay=()=>curBlock().days.find(d=>d.id===cur.day);
-function nextDay(){const b=curBlock();const l=sessList().filter(s=>s.date<=cur.date);const ids=b.days.map(d=>d.id);if(!l.length)return ids[0];const i=ids.indexOf(l[l.length-1].day);return ids[(i+1)%ids.length]||ids[0]}
+// Orden de los días: si haces un día antes de otro, el que te saltaste queda pendiente y al recuperarlo no se pierde el sitio en el plan.
+function daySeq(b,l){const ids=b.days.map(d=>d.id),n=ids.length,mx=Math.floor((n-1)/2);let h=-1,pend={};
+ for(const s of l){const i=ids.indexOf(s.day);if(i<0){h=-1;pend={};continue}
+  for(const k in pend)if(addD(pend[k].date,7)<s.date)delete pend[k];
+  const st=h<0?1:(i-h+n)%n;
+  if(st!==1&&pend[s.day]){delete pend[s.day];continue}
+  delete pend[s.day];if(st>1&&st-1<=mx)for(let k=1;k<st;k++)pend[ids[(h+k)%n]]=s;
+  h=i}
+ return{next:ids[(h+1)%n],pend}}
+const nextDay=()=>daySeq(curBlock(),sessList().filter(s=>s.date<=cur.date)).next;
+const skKey=(d,s)=>uid+'|'+d+'|'+s.date;const skGet=()=>{try{return JSON.parse(localStorage.getItem(LS+'_skip')||'[]')}catch(e){return[]}};
+function skipped(){const o=skGet();return Object.entries(daySeq(curBlock(),sessList().filter(s=>s.date<=cur.date)).pend).filter(([d,s])=>addD(s.date,7)>=cur.date&&!o.includes(skKey(d,s)))}
+// Cambio puntual: vive solo en el entreno de esa fecha (draft.swap y, al guardar, ex[id].sub). El plan no se toca.
+function dayEx(){const day=curDay();if(!day)return[];const w=draft&&draft.swap||{},out=[];
+ for(const e of day.ex){const x=w[e.id];if(!x||x.keep)out.push(x?{...e,part:1}:e);if(x)out.push({...e,id:x.id,n:x.n,m:x.m,nt:'',of:e.id,ofN:e.n,why:x.why||''})}return out}
+const plannedN=()=>dayEx().reduce((a,e)=>a+(e.part?setsOf(e.id):slots(e)).length,0);
+const subTxt=x=>`en lugar de ${x.subN||exName(x.sub)}${x.why?' ('+x.why.toLowerCase()+')':''}`;
 const sid=()=>cur.date+'_'+cur.day;
 function loadDraft(){
  const ex=S.sessions[sid()];const dr=drGet()[drKey()];
  draft=(dr&&!ex)?dr:ex?clone(ex):{date:cur.date,day:cur.day,ex:{},notes:''};
  if(!draft.ex)draft.ex={};
+ if(ex&&!draft.swap){const w={};for(const id in draft.ex){const x=draft.ex[id];if(x&&x.sub)w[x.sub]={id,n:x.n,m:x.m,why:x.why||'',keep:!!draft.ex[x.sub]}}if(Object.keys(w).length)draft.swap=w}
  $('#snotes').value=draft.notes||'';$('#dur').value=draft.dur??'';
  $('#bw').value=draft.bw??(S.body[cur.date]?S.body[cur.date].kg:'');
 }
@@ -557,7 +578,11 @@ function renderDays(){
  const b=curBlock();if(!b.days.find(d=>d.id===cur.day))cur.day=null;const nd=nextDay();const wk=weekOf(cur.date);
  $('#wkinfo').textContent=wk>=1?`Semana ${wk} de ${S.cfg.total} · ${b.n}`:`Antes del inicio de la temporada · ${b.n}`;
  $('#days').innerHTML=b.days.map(d=>`<button class="chip" data-d="${esc(d.id)}" aria-pressed="${cur.day===d.id}">${esc(d.n)}${d.id===nd?'<small>toca hoy</small>':''}</button>`).join('');
+ $('#skip').innerHTML=skipped().filter(([d])=>d!==nd&&d!==cur.day).map(([d,s])=>{const n=esc(b.days.find(x=>x.id===d).n);return `<div class="note" style="margin-bottom:12px">Tienes <b>${n}</b> pendiente: el ${fmtD(s.date)} hiciste ${esc(dayName(s))} en su lugar. Tu plan sigue igual.<div class="row" style="margin-top:8px"><button class="btn s" data-skgo="${esc(d)}">Hacer ${n} ahora</button><button class="btn s" data-skno="${esc(skKey(d,s))}">No lo voy a hacer</button></div></div>`}).join('');
 }
+$('#skip').addEventListener('click',ev=>{const g=ev.target.closest('[data-skgo]'),x=ev.target.closest('[data-skno]');
+ if(g){cur.day=g.dataset.skgo;loadDraft();renderLog()}
+ else if(x){try{localStorage.setItem(LS+'_skip',JSON.stringify([...skGet(),x.dataset.skno].slice(-40)))}catch(e){}renderDays()}});
 const INJ_ON='🩹 Marcado como lesión. La próxima vez que toque te saldrá un aviso en rojo.';
 // Aviso arriba cuando la lesión se apuntó en la nota de la sesión, y nota de hoy en rojo mientras se escribe.
 function injNote(){
@@ -571,14 +596,15 @@ function renderLog(){
  if(!day){$('#exs').innerHTML='<p class="empty">Elige la sesión que has hecho.</p>';$('#tot').innerHTML='';return}
  const saved=S.sessions[sid()];
  if(!day.ex.length){$('#exs').innerHTML='<div class="card"><h2>Crea tu rutina</h2><p class="sub">Tu plan está en blanco. Ve a la pestaña <b>Plan</b>, pon nombre a tus días (Push, Pull, Pierna…) y añade tus ejercicios con sus series y repeticiones. Después vuelve aquí para apuntar cada entreno.</p><button class="btn" id="go-plan">Ir a Plan</button></div>';$('#tot').innerHTML='';return}
- $('#exs').innerHTML=(saved?'<p class="note">Ya tienes esta sesión guardada en esta fecha. Lo que cambies sustituye a la anterior.</p>':'')+day.ex.map(e=>{
-  const d=draft.ex[e.id]||{};const prev=prevFor(e.id,cur.date,saved);const sl=slots(e);const pset=prev?exSets(prev.s,e.id):[];
+ $('#exs').innerHTML=(saved?'<p class="note">Ya tienes esta sesión guardada en esta fecha. Lo que cambies sustituye a la anterior.</p>':'')+dayEx().map(e=>{
+  const d=draft.ex[e.id]||{};const prev=prevFor(e.id,cur.date,saved,e.of);const sl=slots(e);const pset=prev?exSets(prev.s,e.id):[];
   const lastAdj=prev&&prev.s.ex[e.id].adj||'';
   let hint='';if(pset.length){const t=pset[0];const top=sl[0].r[1];if(top&&num(t.r)>=top)hint=`La última vez hiciste ${num(t.r)} reps con ${f1(num(t.kg)||0)} kg en la ${t.t}: toca subir peso.`}
-  const inj=injPrev(e.id,cur.date,saved);let injH='';
+  const inj=injPrev(e.id,cur.date,saved,e.of);let injH='';
   if(inj){hint='';const own=inj.s.ex[e.id].adj||'';injH=`<div class="inj"><b>🩹 ${exSets(inj.s,e.id).length?'La última vez fue con lesión':`El ${fmtD(inj.s.date)} no lo hiciste por la lesión`}</b>${injured(own)?`: ${esc(own)}`:''}</div>${inj.ok&&inj.ok!==prev?`<div>Antes de la lesión (${fmtD(inj.ok.s.date)}): <b>${esc(setStr(exSets(inj.ok.s,e.id)))}</b></div>`:''}`}
   return `<div class="ex" data-ex="${esc(e.id)}">
   <div class="exh"><div><h3>${esc(e.n)}</h3><div class="pres">${esc(pres(e))}</div></div><span class="tag">${esc(e.m)}</span></div>
+  ${e.of?`<div class="swp"><span>Solo hoy, en lugar de <b>${esc(e.ofN)}</b>${e.why?' · '+esc(e.why):''}</span><button class="lk" data-swx="${esc(e.of)}">Deshacer cambio</button></div>`:''}
   <div class="last">${prev?`Última vez (${fmtD(prev.s.date)}): <b>${esc(setStr(pset))}</b>`:'Sin registros previos'}${injH}</div>
   ${hint?`<div class="hint">${hint}</div>`:''}
   ${e.nt?`<details class="nt"><summary>Notas técnicas</summary><p>${esc(e.nt)}</p></details>`:''}
@@ -590,8 +616,8 @@ function renderLog(){
   </div>
   <input class="adj" data-k="adj" value="${esc(d.adj??'')}" placeholder="${lastAdj?'Última vez: '+esc(lastAdj):'Ajustes de máquina / notas (asiento, agarre…)'}" aria-label="Notas ${esc(e.n)}">
   <div class="hint inj" data-injon aria-live="polite"></div>
-  <div class="exf"><span data-vol></span><span data-cmp></span></div></div>`}).join('');
- day.ex.forEach(e=>updEx(e.id));updTot();
+  <div class="exf"><span data-vol></span><span data-cmp></span></div>${e.of||e.part?'':`<button class="lk" data-sw="${esc(e.id)}">⇄ Cambiar solo hoy</button>`}</div>`}).join('');
+ dayEx().forEach(e=>updEx(e.id));updTot();
 }
 function setsOf(id){return(draft.ex[id]&&draft.ex[id].sets||[]).filter(x=>x&&num(x.r)>0)}
 function updEx(id){
@@ -600,23 +626,50 @@ function updEx(id){
  const hurt=injured((draft.ex[id]||{}).adj);card.classList.toggle('injd',hurt);card.querySelector('.adj').classList.toggle('injd',hurt);card.querySelector('[data-injon]').textContent=hurt?INJ_ON:'';
  card.querySelector('[data-vol]').textContent=sets.length?`${sets.length} series · ${f0(vol(sets))} kg volumen`:'';
  const c=card.querySelector('[data-cmp]');c.className='';c.textContent='';
- const prev=prevFor(id,cur.date,S.sessions[sid()]);if(!sets.length||!prev)return;
+ const prev=prevFor(id,cur.date,S.sessions[sid()],dayEx().some(x=>x.id===id&&x.of));if(!sets.length||!prev)return;
  const b=bestOf(sets);
  if(b.e&&prev.b.e){const p=(b.e/prev.b.e-1)*100;c.className='badge '+(p>0.5?'u':p<-0.5?'d':'e');c.textContent=(p>0.5?'▲ ':p<-0.5?'▼ ':'= ')+`1RM est. ${f1(b.e)} kg (${p>0?'+':''}${f1(p)}%)`}
  else{const pr=prev.b.reps;c.className='badge '+(b.reps>pr?'u':b.reps<pr?'d':'e');c.textContent=`${b.reps} reps totales (antes ${pr})`}
 }
 function updTot(){
  const day=curDay();if(!day)return;let n=0,v=0,rs=0,rn=0;
- for(const e of day.ex){const sets=setsOf(e.id);n+=sets.length;v+=vol(sets);for(const x of sets){const r=num(x.rir);if(r!=null){rs+=r;rn++}}}
- const planned=day.ex.reduce((a,e)=>a+slots(e).length,0);
+ for(const e of dayEx()){const sets=setsOf(e.id);n+=sets.length;v+=vol(sets);for(const x of sets){const r=num(x.rir);if(r!=null){rs+=r;rn++}}}
+ const planned=plannedN();
  $('#tot').innerHTML=`<div><b>${n}/${planned}</b><span>Series</span></div><div><b>${rn?f1(rs/rn):'—'}</b><span>RIR medio</span></div><div><b>${f0(v)}</b><span>Volumen kg</span></div><button class="btn" id="save">Guardar sesión</button>`;
 }
 $('#exs').addEventListener('input',ev=>{
- const t=ev.target;const card=t.closest('.ex');if(!card)return;const id=card.dataset.ex;const e=curDay().ex.find(x=>x.id===id);if(!e)return;
+ const t=ev.target;const card=t.closest('.ex');if(!card)return;const id=card.dataset.ex;const e=dayEx().find(x=>x.id===id);if(!e)return;
  const d=draft.ex[id]||(draft.ex[id]={sets:[]});if(!d.sets)d.sets=[];
  if(t.dataset.k==='adj')d.adj=t.value;else{const i=+t.dataset.i;d.sets[i]=d.sets[i]||{t:slots(e)[i].t};d.sets[i][t.dataset.k]=t.value.trim()}
  storeDraft();updEx(id);updTot();
 });
+/* ---------- cambiar un ejercicio solo hoy ---------- */
+const SWW=['Molestia o lesión','Máquina ocupada','No hay ese material','Otro motivo'];
+const swKey=n=>nrm(n).replace(/[^a-z0-9]+/g,' ').trim();
+function swPool(){const m={},add=(id,n,mu)=>{const k=swKey(n||'');if(k&&!m[k])m[k]={id,n,m:mu||'Otro'}};
+ for(const d of curBlock().days)for(const e of d.ex)add(e.id,e.n,e.m);
+ for(const id in EX)add(id,EX[id].n,EX[id].m);
+ for(const id of loggedIds())add(id,exName(id),exMus(id));
+ for(const k in TPL)for(const d of TPL[k].days)for(const e of d.ex)add('sub_'+swKey(e.n).replace(/ /g,'_'),e.n,e.m);
+ return m}
+function swOpen(of){const e=curDay().ex.find(x=>x.id===of);if(!e)return;const pool=swPool(),used=new Set([...curDay().ex,...dayEx()].map(x=>swKey(x.n)));
+ const L=Object.values(pool).filter(x=>!used.has(swKey(x.n))),same=L.filter(x=>x.m===e.m).slice(0,10);
+ shOpen({t:'Cambiar solo hoy',s:e.n,h:`<p class="sub">El cambio vale para este entreno del ${fmtD(cur.date)}. Tu plan no se toca y la próxima vez volverá a salir ${esc(e.n)}.</p>
+  ${same.length?`<h3>Otros de ${esc(e.m.toLowerCase())}</h3><div class="chips" style="margin:0">${same.map(x=>`<button class="chip" data-sh="pick" data-n="${esc(x.n)}">${esc(x.n)}</button>`).join('')}</div>`:''}
+  <label class="f">Ejercicio que vas a hacer<input id="sw-n" list="sw-l" maxlength="80" autocomplete="off" placeholder="Elige arriba o escríbelo"></label><datalist id="sw-l">${L.map(x=>`<option value="${esc(x.n)}">`).join('')}</datalist>
+  <label class="f">Músculo<select id="sw-m">${MUS.map(m=>`<option${m===e.m?' selected':''}>${m}</option>`).join('')}</select></label>
+  <label class="f">Motivo (opcional)<select id="sw-w"><option value="">Sin indicar</option>${SWW.map(w=>`<option>${w}</option>`).join('')}</select></label>
+  <p class="sub">Mantiene las mismas series y repeticiones: ${esc(pres(e))}.</p>`,
+  f:'<button class="btn" data-sh="ok" style="width:100%">Cambiar solo hoy</button>',
+  on:(k,b)=>{if(k==='pick'){$('#sw-n').value=b.dataset.n;const x=pool[swKey(b.dataset.n)];if(x)$('#sw-m').value=x.m;document.querySelectorAll('[data-sh="pick"]').forEach(c=>c.setAttribute('aria-pressed',c===b));return}
+   if(k!=='ok')return;const n=$('#sw-n').value.trim(),q=swKey(n);if(!q){toast('Elige o escribe el ejercicio');return}
+   if(used.has(q)){toast('Ese ejercicio ya está en el entreno de hoy');return}
+   const x=pool[q],o=draft.ex[of];
+   (draft.swap||(draft.swap={}))[of]={id:x?x.id:'sub_'+q.replace(/ /g,'_'),n:x?x.n:n,m:$('#sw-m').value,why:$('#sw-w').value,keep:setsOf(of).length>0||!!(o&&(o.adj||'').trim())};
+   storeDraft();shClose();renderLog();toast('Cambiado solo para este entreno')}})}
+function swUndo(of){const x=draft.swap&&draft.swap[of];if(!x)return;const go=()=>{delete draft.ex[x.id];delete draft.swap[of];storeDraft();renderLog()};
+ if(setsOf(x.id).length)ask(`¿Quitar ${x.n}? Se borran las series que has apuntado en él hoy.`,go,'Quitar');else go()}
+$('#exs').addEventListener('click',ev=>{const a=ev.target.closest('[data-sw]'),b=ev.target.closest('[data-swx]');if(a)swOpen(a.dataset.sw);else if(b)swUndo(b.dataset.swx)});
 /* ---------- frases motivadoras ---------- */
 const HY={
  set:['Well done','Nice set','Keep pushing','Locked in','That\'s how it\'s done','One more down','Stay hungry','Good work','No excuses','Earn it','Keep the intensity','Solid','Grind mode','Trust the process','Shit it','Light weight baby','Yeah buddy','Ain\'t nothing but a peanut','Every rep counts','Pain is temporary','Embrace the suck','Stay focused','Make it count','You showed up','Built different','Do the work','Hard work pays off','Own it','No shortcuts','Keep grinding','Discipline wins','Eyes on the prize','Feel the pump','Squeeze it','Control the negative','Mind-muscle connection','Stay humble, stay hungry','Dig deep','Champion mindset','Win the day','Get after it','Keep stacking reps','Nothing comes easy','Rise and grind','Push the limits','One rep at a time','Head down, work hard','Strong mind, strong body','Respect the grind','Way to go','Big set','Easy money','Let\'s go','Too easy','Stay savage'],
@@ -630,15 +683,15 @@ function hype(t,sub,big){if(!hypOn())return;const el=$('#hype');el.className='hy
  try{if(big&&navigator.vibrate)navigator.vibrate(40)}catch(e){}}
 let hyDone=new Set();
 function hypeSet(id,i){
- const day=curDay();if(!day)return;const e=day.ex.find(x=>x.id===id);if(!e)return;
+ const day=curDay();if(!day)return;const e=dayEx().find(x=>x.id===id);if(!e)return;
  const v=(draft.ex[id]&&draft.ex[id].sets||[])[i]||{};const kg=num(v.kg),r=num(v.r);if(!(r>0))return;
  const key=cur.date+cur.day+id+i+'|'+kg+'|'+r;if(hyDone.has(key))return;hyDone.add(key);
- const planned=day.ex.reduce((a,x)=>a+slots(x).length,0);let n=0;for(const x of day.ex)n+=setsOf(x.id).length;
+ const planned=plannedN();let n=0;for(const x of dayEx())n+=setsOf(x.id).length;
  if(n>=planned&&planned){hype(pick(HY.sess),'Todas las series apuntadas · pulsa Guardar sesión',true);return}
  // récord: mejor 1RM estimado de siempre en este ejercicio
  const h=history(id).filter(x=>x.s.date<cur.date);const all=h.reduce((m,x)=>Math.max(m,x.b.e||0),0);const est=e1(kg,r);
  if(est&&all&&est>all+0.05){hype('New PR!',`${f1(kg)} kg × ${r} · mejor marca (1RM est. ${f1(est)} kg)`,true);return}
- const prev=prevFor(id,cur.date,S.sessions[sid()]);const p=prev?(exSets(prev.s,id)[i]||null):null;
+ const prev=prevFor(id,cur.date,S.sessions[sid()],dayEx().some(x=>x.id===id&&x.of));const p=prev?(exSets(prev.s,id)[i]||null):null;
  const done=setsOf(id).length>=slots(e).length;
  if(p&&((kg||0)>(num(p.kg)||0)||((kg||0)===(num(p.kg)||0)&&r>num(p.r)))){hype(pick(HY.pr),`Mejor que la última vez (${f1(num(p.kg)||0)}×${num(p.r)})`);return}
  if(done){hype(pick(HY.ex),e.n);return}
@@ -657,10 +710,12 @@ $('#tot').addEventListener('click',async ev=>{if(ev.target.id!=='save')return;
  const day=curDay();const blk=curBlock();
  const out={date:cur.date,day:cur.day,dayN:day.n,blk:blk.id,wk:weekOf(cur.date),ex:{},notes:$('#snotes').value.trim(),savedAt:new Date().toISOString()};
  const du=num($('#dur').value);if(du)out.dur=du;const bw=num($('#bw').value);if(bw)out.bw=bw;
- let n=0;for(const e of day.ex){const d=draft.ex[e.id];if(!d)continue;
+ let n=0;const shown=dayEx();for(const e of shown){const d=draft.ex[e.id];if(!d)continue;
   const sets=slots(e).map((x,i)=>{const v=(d.sets||[])[i]||{};return{t:x.t,kg:num(v.kg),r:num(v.r),rir:num(v.rir)}}).filter(x=>x.r);
-  if(sets.length||(d.adj||'').trim()){out.ex[e.id]={n:e.n,m:e.m,sets};if((d.adj||'').trim())out.ex[e.id].adj=d.adj.trim();n+=sets.length}}
+  if(sets.length||(d.adj||'').trim()){out.ex[e.id]={n:e.n,m:e.m,sets};if(e.of){out.ex[e.id].sub=e.of;out.ex[e.id].subN=e.ofN;if(e.why)out.ex[e.id].why=e.why}if((d.adj||'').trim())out.ex[e.id].adj=d.adj.trim();n+=sets.length}}
  if(!n){toast('Apunta al menos una serie');return}
+ // al editar un entreno antiguo, lo que ya no está en el plan se conserva
+ {const old=(S.sessions[sid()]||{}).ex||{},inDay=new Set(day.ex.map(e=>e.id));for(const id in old)if(!out.ex[id]&&!inDay.has(id)&&!(old[id].sub&&inDay.has(old[id].sub)))out.ex[id]=old[id]}
  ev.target.disabled=true;
  const dk=drKey();const up=await saveSession(sid(),out);if(bw)await saveBody(cur.date,{date:cur.date,kg:bw});
  drDel(dk);
@@ -724,7 +779,7 @@ function fatigueOf(X,ref){
  ref=ref||today();const cfg=X.cfg||{};const dls=(cfg.deloads||[]).filter(a=>a<=ref).sort();
  const inDl=d=>dls.some(a=>d>=a&&d<addD(a,DLD));
  const ss=Object.values(X.sessions||{}).filter(s=>s&&s.date&&s.date<=ref&&!inDl(s.date)).sort((a,b)=>a.date<b.date?-1:1);
- const sets=(s,id)=>injEx(s,id)?[]:(s.ex&&s.ex[id]&&s.ex[id].sets||[]).filter(x=>num(x.r)>0);// sin lo hecho con lesión
+ const sets=(s,id)=>injEx(s,id)?[]:(s.ex&&s.ex[id]&&!s.ex[id].sub&&s.ex[id].sets||[]).filter(x=>num(x.r)>0);// sin lo hecho con lesión ni los cambios puntuales
  const rec=addD(ref,-13),P=planIdx(cfg),out=[];
  // 1. rendimiento: fuerza estimada contando el RIR (kg × (reps + RIR))
  const ids=new Set();for(const s of ss)for(const id in s.ex||{})ids.add(id);const ch=[];
@@ -850,10 +905,10 @@ function renderWeeks(){
  $('#wk-days').innerHTML=b.days.map(d=>`<button class="chip" data-d="${esc(d.id)}" aria-pressed="${wkDay===d.id}">${esc(d.n)}</button>`).join('');
  const ss=sessList().filter(s=>s.day===wkDay).slice(-4);
  if(!ss.length){$('#tb-wk').innerHTML=`<tr><td class="empty">Aún no has registrado ninguna sesión de ${esc(day.n)}.</td></tr>`;return}
- const cell=(s,id)=>{const sets=exSets(s,id);if(!sets.length)return injured(s.ex&&s.ex[id]&&s.ex[id].adj)?`<td class="injd">—<small class="inj">🩹 ${esc(s.ex[id].adj)}</small></td>`:'<td>—</td>';return `<td${injEx(s,id)?' class="injd"':''}>${sets.map(x=>`${x.t.startsWith('S')?'':x.t+' '}${num(x.kg)?f1(num(x.kg)):'—'}×${num(x.r)}${num(x.rir)!=null?' @'+num(x.rir):''}`).join('<br>')}<small>${f0(vol(sets))} kg${s.ex[id].adj?(injured(s.ex[id].adj)?` · <b class="inj">🩹 ${esc(s.ex[id].adj)}</b>`:' · '+esc(s.ex[id].adj)):''}</small></td>`};
+ const cell=(s,id)=>{const sets=exSets(s,id);if(!sets.length)return injured(s.ex&&s.ex[id]&&s.ex[id].adj)?`<td class="injd">—<small class="inj">🩹 ${esc(s.ex[id].adj)}</small></td>`:'<td>—</td>';return `<td${injEx(s,id)?' class="injd"':''}>${sets.map(x=>`${x.t.startsWith('S')?'':x.t+' '}${num(x.kg)?f1(num(x.kg)):'—'}×${num(x.r)}${num(x.rir)!=null?' @'+num(x.rir):''}`).join('<br>')}<small>${f0(vol(sets))} kg${s.ex[id].sub?' · '+esc(subTxt(s.ex[id])):''}${s.ex[id].adj?(injured(s.ex[id].adj)?` · <b class="inj">🩹 ${esc(s.ex[id].adj)}</b>`:' · '+esc(s.ex[id].adj)):''}</small></td>`};
  const tot=s=>{let n=0,v=0,rs=0,rn=0;for(const id in s.ex||{}){const st=exSets(s,id);n+=st.length;v+=vol(st);for(const x of st)if(num(x.rir)!=null){rs+=num(x.rir);rn++}}return{n,v,r:rn?rs/rn:null}};
  const ids=day.ex.map(e=>e.id);for(const s of ss)for(const id in s.ex||{})if(!ids.includes(id)&&exSets(s,id).length)ids.push(id);
- $('#tb-wk').innerHTML=`<thead><tr><th>Ejercicio</th>${ss.map(s=>`<th>Sem ${weekOf(s.date)}<br>${fmtD(s.date)}${injured(s.notes)?'<br><span class="inj">🩹 lesión</span>':''}</th>`).join('')}</tr></thead><tbody>${ids.map(id=>{const e=day.ex.find(x=>x.id===id);return `<tr><td><b>${esc(exName(id))}</b><small style="display:block;color:var(--mut)">${e?esc(pres(e)):'fuera del plan actual'}</small></td>${ss.map(s=>cell(s,id)).join('')}</tr>`}).join('')}<tr><td><b>Totales sesión</b></td>${ss.map(s=>{const t=tot(s);return `<td><b>${t.n}</b> series<br>${f0(t.v)} kg<small>RIR medio ${t.r==null?'—':f1(t.r)}</small></td>`}).join('')}</tr></tbody>`;
+ $('#tb-wk').innerHTML=`<thead><tr><th>Ejercicio</th>${ss.map(s=>`<th>Sem ${weekOf(s.date)}<br>${fmtD(s.date)}${injured(s.notes)?'<br><span class="inj">🩹 lesión</span>':''}</th>`).join('')}</tr></thead><tbody>${ids.map(id=>{const e=day.ex.find(x=>x.id===id);return `<tr><td><b>${esc(exName(id))}</b><small style="display:block;color:var(--mut)">${e?esc(pres(e)):ss.some(s=>s.ex&&s.ex[id]&&s.ex[id].sub)?'cambio puntual':'fuera del plan actual'}</small></td>${ss.map(s=>cell(s,id)).join('')}</tr>`}).join('')}<tr><td><b>Totales sesión</b></td>${ss.map(s=>{const t=tot(s);return `<td><b>${t.n}</b> series<br>${f0(t.v)} kg<small>RIR medio ${t.r==null?'—':f1(t.r)}</small></td>`}).join('')}</tr></tbody>`;
 }
 $('#wk-days').addEventListener('click',ev=>{const b=ev.target.closest('[data-d]');if(!b)return;wkDay=b.dataset.d;renderWeeks()});
 
@@ -861,7 +916,7 @@ $('#wk-days').addEventListener('click',ev=>{const b=ev.target.closest('[data-d]'
 function renderHist(){renderInkOwn();
  const l=sessList().reverse();
  $('#st-note').innerHTML=(mode==='db'?'Sincronizado con tu cuenta: lo ves igual en el móvil y en el ordenador.':'Sin conexión: trabajando con lo guardado en este dispositivo.'+(lastErr?' Motivo: '+esc(lastErr):''))+(me&&profile&&profile.role!=='coach'&&'share' in profile?`<label class="ck" style="border:0"><input type="checkbox" id="share-t"${profile.share!==false?' checked':''}><span><b>Mi coach puede ver mis datos</b><small>${profile.share!==false?'Tu coach ve tus entrenos, dieta y salud.':'Tus datos son privados: solo los ves tú.'}</small></span></label>`:'')+(me?` <button class="btn s" id="chpass" style="margin-inline-start:8px">Cambiar contraseña</button><button class="btn s" id="logout" style="margin-inline-start:8px">Cerrar sesión (${esc(me.email)})</button>`:'');
- $('#hist').innerHTML=l.length?l.map(s=>{let n=0,v=0;for(const id in s.ex||{}){const st=exSets(s,id);n+=st.length;v+=vol(st)}const k=s.date+'_'+s.day;return `<div class="hist"><div><b>${esc(dayName(s))}</b> · S${weekOf(s.date)} · ${pd(s.date).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}<br><span class="tag">${n} series · ${f0(v)} kg${s.bw?' · '+f1(s.bw)+' kg peso':''}${s.notes?(injured(s.notes)?`<br><b class="inj">🩹 ${esc(s.notes.slice(0,160))}</b>`:' · '+esc(s.notes.slice(0,80))):''}${Object.keys(s.ex||{}).filter(id=>injured(s.ex[id].adj)).map(id=>`<br><b class="inj">🩹 ${esc(exName(id))}: ${esc(s.ex[id].adj)}</b>`).join('')}</span></div><div class="row"><button class="btn s" data-ed="${esc(k)}">Editar</button><button class="btn d" data-del="${esc(k)}">Borrar</button></div></div>`}).join(''):'<p class="empty">Todavía no hay sesiones. Empieza en Registrar.</p>';
+ $('#hist').innerHTML=l.length?l.map(s=>{let n=0,v=0;for(const id in s.ex||{}){const st=exSets(s,id);n+=st.length;v+=vol(st)}const k=s.date+'_'+s.day;return `<div class="hist"><div><b>${esc(dayName(s))}</b> · S${weekOf(s.date)} · ${pd(s.date).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}<br><span class="tag">${n} series · ${f0(v)} kg${s.bw?' · '+f1(s.bw)+' kg peso':''}${s.notes?(injured(s.notes)?`<br><b class="inj">🩹 ${esc(s.notes.slice(0,160))}</b>`:' · '+esc(s.notes.slice(0,80))):''}${Object.keys(s.ex||{}).filter(id=>injured(s.ex[id].adj)).map(id=>`<br><b class="inj">🩹 ${esc(exName(id))}: ${esc(s.ex[id].adj)}</b>`).join('')}${Object.values(s.ex||{}).filter(x=>x.sub).map(x=>`<br>⇄ ${esc(x.n)} ${esc(subTxt(x))}`).join('')}</span></div><div class="row"><button class="btn s" data-ed="${esc(k)}">Editar</button><button class="btn d" data-del="${esc(k)}">Borrar</button></div></div>`}).join(''):'<p class="empty">Todavía no hay sesiones. Empieza en Registrar.</p>';
 }
 $('#hist').addEventListener('click',ev=>{
  const e=ev.target.closest('[data-ed]');if(e){const s=S.sessions[e.dataset.ed];if(!s)return;cur.date=s.date;cur.day=s.day;$('#date').value=s.date;loadDraft();show('log');return}
@@ -870,7 +925,7 @@ $('#hist').addEventListener('click',ev=>{
 function csv(){
  const q=v=>{v=String(v??'');return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
  const rows=[['Fecha','Semana','Bloque','Sesion','Ejercicio','Musculo','Serie','Kg','Reps','RIR','1RM_est','Volumen','Ajustes','Peso_corporal','Notas_sesion']];
- for(const s of sessList()){const bn=(S.cfg.blocks.find(b=>b.id===s.blk)||{}).n||'';for(const id in s.ex||{})for(const x of exSets(s,id))rows.push([s.date,weekOf(s.date),bn,dayName(s),EX[id]?EX[id].n:(s.ex[id].n||exName(id)),s.ex[id].m||exMus(id),x.t,x.kg??'',x.r,x.rir??'',f1(e1(num(x.kg),num(x.r))),f0((num(x.kg)||0)*num(x.r)),s.ex[id].adj||'',s.bw||'',s.notes||''])}
+ for(const s of sessList()){const bn=(S.cfg.blocks.find(b=>b.id===s.blk)||{}).n||'';for(const id in s.ex||{})for(const x of exSets(s,id))rows.push([s.date,weekOf(s.date),bn,dayName(s),EX[id]?EX[id].n:(s.ex[id].n||exName(id)),s.ex[id].m||exMus(id),x.t,x.kg??'',x.r,x.rir??'',f1(e1(num(x.kg),num(x.r))),f0((num(x.kg)||0)*num(x.r)),[s.ex[id].sub?subTxt(s.ex[id]):'',s.ex[id].adj].filter(Boolean).join(' · '),s.bw||'',s.notes||''])}
  return rows.map(r=>r.map(q).join(';')).join('\n');
 }
 async function dl(name,blob){const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
@@ -1086,7 +1141,7 @@ let dd={date:today()};let dayDraft=null;let calcTxt='';
 function calcOut(){const ls=calcTxt.split('\n').map(x=>x.trim()).filter(Boolean);if(!ls.length)return '';const m=macros(ls);return macChips(m)+(m.miss.length?`<div class="mwarn">No reconozco: ${esc(m.miss.join(', '))}. Añádelos en Plan → Alimentos.</div>`:'')}
 const sessOn=date=>sessList().filter(s=>s.date===date);
 function suggestType(date){const ss=sessOn(date);if(!ss.length)return date<=today()&&date<today()?'rest':(nutri(date).map[nextDayFor(date)]||'rest');return nutri(date).map[ss[0].day]||'high'}
-function nextDayFor(date){const b=blockFor(date);const l=sessList().filter(s=>s.date<date);const ids=b.days.map(d=>d.id);if(!l.length)return ids[0];const i=ids.indexOf(l[l.length-1].day);return ids[(i+1)%ids.length]}
+const nextDayFor=date=>daySeq(blockFor(date),sessList().filter(s=>s.date<date)).next;
 function protFor(date,type){const dow=DOW[pd(date).getDay()];const ss=sessOn(date);const arms=ss.some(s=>Object.keys(s.ex||{}).some(id=>['Bíceps','Tríceps'].includes(s.ex[id].m)));const train=type!=='rest';
  return prot().items.filter(([n,d,w])=>{w=(w||'todos').toLowerCase().replace(/é/g,'e');if(w==='todos')return true;if(w==='entreno')return train;if(w==='brazos')return arms||(train&&!ss.length);if(TYPES[w])return w===type;return w.split(/[ ,]+/).includes(dow)})}
 function dayModel(date,type){
@@ -1918,6 +1973,7 @@ function hoyRow(a){const X=TEAM.by[a.id]||{},t=today(),L=Object.values(X.session
  const F=fatigueOf({sessions:X.sessions,days:X.days,cfg:X.cfg||{}});
  if(plan&&base>=4&&!F.dl){f.st=1;g.push(['r','😴 '+(l?`${df} días sin entrenar`:'Aún no ha entrenado')])}
  if(F.dl)g.push(['b','Semana de descarga']);else if(F.lv==='r'||F.lv==='y'){f.fa=1;g.push([F.lv,`${F.lv==='r'?'🔴':'🟡'} ${FLV[F.lv][0]} · ${F.score}`])}
+ if(l&&df<=7)for(const x of Object.values(l.ex||{}))if(x.sub)g.push(['b',`⇄ ${x.n} ${subTxt(x)}`]);
  const ci=chkInfo(X.cfg,X.photos,t);if(plan&&ci&&ci.due){f.ck=1;g.push([ci.late?'r':'y','📸 '+(ci.late?'Revisión pendiente desde el '+chkFmt(ci.cd):'Hoy le toca la revisión')])}
  {const s=acSt(a.id);if(s!=='ok')g.unshift(s==='pend'?['y','🔑 Espera que lo aceptes en Clientes']:['r','🔒 Sin acceso a la app'])}
  const p=pgRows().find(x=>x.id===a.id);if(p&&(p.st==='late'||p.st==='soon')){f.pg=1;g.push([p.st==='late'?'r':'y','💶 Pago: '+pgWhen(p.days).toLowerCase()])}
