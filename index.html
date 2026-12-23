@@ -65,7 +65,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .last{font-size:13px;color:var(--mut);margin:6px 0}
 .last b{color:var(--ink);font-weight:600}
 .hint{font-size:13px;font-weight:600;color:var(--ord)}
-.inj,.last .inj b,.cmp td small.inj{color:var(--down)}.last .inj b{font-weight:700}
+.inj,.hint.inj,.last .inj b,.cmp td small.inj{color:var(--down)}.last .inj b{font-weight:700}
 .ex.injd{border-color:var(--down);box-shadow:inset 4px 0 0 var(--down)}input.injd,textarea.injd{border-color:var(--down);color:var(--down);font-weight:600}
 td.injd{background:color-mix(in srgb,var(--down) 12%,transparent)}
 .note.injd{border:1px solid var(--down);color:var(--ink);margin-bottom:12px}.note.injd b{color:var(--down)}
@@ -267,6 +267,7 @@ nav button .nb{display:inline-block;margin-inline-start:6px;min-width:20px;borde
   <div id="injnote"></div>
   <div id="exs"></div>
   <label class="f" style="margin-top:6px">Notas de la sesión (sensaciones, sueño, energía…)<textarea id="snotes"></textarea></label>
+  <p class="sub" id="injtip" aria-live="polite" style="margin:6px 0 0"></p>
   <div class="tot" id="tot"></div>
   <label class="hyp-t"><input type="checkbox" id="hyp-on"> Frases motivadoras al apuntar series</label>
  </section>
@@ -557,9 +558,11 @@ function renderDays(){
  $('#wkinfo').textContent=wk>=1?`Semana ${wk} de ${S.cfg.total} · ${b.n}`:`Antes del inicio de la temporada · ${b.n}`;
  $('#days').innerHTML=b.days.map(d=>`<button class="chip" data-d="${esc(d.id)}" aria-pressed="${cur.day===d.id}">${esc(d.n)}${d.id===nd?'<small>toca hoy</small>':''}</button>`).join('');
 }
+const INJ_ON='🩹 Marcado como lesión. La próxima vez que toque te saldrá un aviso en rojo.';
 // Aviso arriba cuando la lesión se apuntó en la nota de la sesión, y nota de hoy en rojo mientras se escribe.
 function injNote(){
- $('#snotes').classList.toggle('injd',injured($('#snotes').value));
+ const on=injured($('#snotes').value);$('#snotes').classList.toggle('injd',on);
+ $('#injtip').innerHTML=on?`<b class="inj">${INJ_ON}</b>`:'🩹 ¿Te has lesionado? Escribe la palabra <b>lesión</b> aquí o en la nota del ejercicio y la próxima vez te saldrá un aviso en rojo, para tener en cuenta que las marcas pudieron bajar por eso.';
  const l=sessList().filter(s=>s.day===cur.day&&s.date<cur.date),s=l[l.length-1];
  $('#injnote').innerHTML=s&&injured(s.notes)?`<div class="note injd"><b>🩹 Ojo: el ${fmtD(s.date)} hiciste esta sesión con lesión.</b> Si las marcas bajaron, tenlo en cuenta al comparar.<br>Tu nota: ${esc(s.notes)}</div>`:'';
 }
@@ -586,6 +589,7 @@ function renderLog(){
    <input inputmode="numeric" data-i="${i}" data-k="rir" value="${esc(v.rir??'')}" placeholder="${x.r[1]?x.r[2]:''}" aria-label="${esc(e.n)} ${x.t} RIR">`}).join('')}
   </div>
   <input class="adj" data-k="adj" value="${esc(d.adj??'')}" placeholder="${lastAdj?'Última vez: '+esc(lastAdj):'Ajustes de máquina / notas (asiento, agarre…)'}" aria-label="Notas ${esc(e.n)}">
+  <div class="hint inj" data-injon aria-live="polite"></div>
   <div class="exf"><span data-vol></span><span data-cmp></span></div></div>`}).join('');
  day.ex.forEach(e=>updEx(e.id));updTot();
 }
@@ -593,7 +597,7 @@ function setsOf(id){return(draft.ex[id]&&draft.ex[id].sets||[]).filter(x=>x&&num
 function updEx(id){
  const card=[...document.querySelectorAll('.ex[data-ex]')].find(c=>c.dataset.ex===id);if(!card)return;
  const sets=setsOf(id);
- const hurt=injured((draft.ex[id]||{}).adj);card.classList.toggle('injd',hurt);card.querySelector('.adj').classList.toggle('injd',hurt);
+ const hurt=injured((draft.ex[id]||{}).adj);card.classList.toggle('injd',hurt);card.querySelector('.adj').classList.toggle('injd',hurt);card.querySelector('[data-injon]').textContent=hurt?INJ_ON:'';
  card.querySelector('[data-vol]').textContent=sets.length?`${sets.length} series · ${f0(vol(sets))} kg volumen`:'';
  const c=card.querySelector('[data-cmp]');c.className='';c.textContent='';
  const prev=prevFor(id,cur.date,S.sessions[sid()]);if(!sets.length||!prev)return;
