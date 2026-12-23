@@ -724,7 +724,7 @@ function fatigueOf(X,ref){
  ref=ref||today();const cfg=X.cfg||{};const dls=(cfg.deloads||[]).filter(a=>a<=ref).sort();
  const inDl=d=>dls.some(a=>d>=a&&d<addD(a,DLD));
  const ss=Object.values(X.sessions||{}).filter(s=>s&&s.date&&s.date<=ref&&!inDl(s.date)).sort((a,b)=>a.date<b.date?-1:1);
- const sets=(s,id)=>(s.ex&&s.ex[id]&&s.ex[id].sets||[]).filter(x=>num(x.r)>0);
+ const sets=(s,id)=>injEx(s,id)?[]:(s.ex&&s.ex[id]&&s.ex[id].sets||[]).filter(x=>num(x.r)>0);// sin lo hecho con lesión
  const rec=addD(ref,-13),P=planIdx(cfg),out=[];
  // 1. rendimiento: fuerza estimada contando el RIR (kg × (reps + RIR))
  const ids=new Set();for(const s of ss)for(const id in s.ex||{})ids.add(id);const ch=[];
@@ -766,7 +766,7 @@ function renderFat(){const el=$('#fat');if(!el||!S.cfg)return;const F=fatigueOf(
  <h3 style="margin:16px 0 6px">Descargas</h3>
  <div class="row"><label class="f">Desde<input type="date" id="dl-date" value="${today()}"></label><button class="btn s" id="dl-start">Marcar semana de descarga</button></div>
  ${dls.length?`<div class="chips" style="margin-top:8px">${dls.map(d=>`<span class="chip" aria-pressed="false">Semana ${weekOf(d)} · ${fmtD(d)} <button class="fx" data-dldel="${esc(d)}" aria-label="Quitar">✕</button></span>`).join('')}</div>`:'<p class="sub" style="margin-top:6px">Todavía no has hecho ninguna descarga.</p>'}
- <details class="nt" style="margin-top:10px"><summary>¿Cómo se calcula?</summary><p>Junto 4 señales y doy una nota de 0 a 100 (más alta, más fatiga). <b>Rendimiento</b> (35%): compara tu fuerza estimada de las 2 últimas sesiones de cada ejercicio con las 3 anteriores, contando el RIR, así que si mueves el mismo peso con menos RIR también cuenta como bajada. <b>Reps por debajo del objetivo</b> (15%): series que no llegan al mínimo del rango del plan. <b>Recuperación</b> (30%): tu control de cada mañana (sueño, energía, agujetas, motivación) y, si los apuntas, la VFC y el pulso en reposo del reloj frente a tu propia media. <b>Semanas sin descarga</b> (20%). Por debajo de 35 vas bien, de 35 a 59 vigila, y desde 60 (o si bajan las marcas y la recuperación a la vez) toca descarga.</p></details>`;
+ <details class="nt" style="margin-top:10px"><summary>¿Cómo se calcula?</summary><p>Junto 4 señales y doy una nota de 0 a 100 (más alta, más fatiga). <b>Rendimiento</b> (35%): compara tu fuerza estimada de las 2 últimas sesiones de cada ejercicio con las 3 anteriores, contando el RIR, así que si mueves el mismo peso con menos RIR también cuenta como bajada. <b>Reps por debajo del objetivo</b> (15%): series que no llegan al mínimo del rango del plan. <b>Recuperación</b> (30%): tu control de cada mañana (sueño, energía, agujetas, motivación) y, si los apuntas, la VFC y el pulso en reposo del reloj frente a tu propia media. <b>Semanas sin descarga</b> (20%). Por debajo de 35 vas bien, de 35 a 59 vigila, y desde 60 (o si bajan las marcas y la recuperación a la vez) toca descarga. Lo que apuntas con la palabra «lesión» no cuenta en las marcas ni en las reps.</p></details>`;
 }
 let TEAM=null;
 async function loadTeam(force){if(!sb||!profile||profile.role!=='coach')return;if(TEAM&&!force&&Date.now()-TEAM.t<3e5)return;
