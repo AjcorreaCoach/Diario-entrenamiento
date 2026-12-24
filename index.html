@@ -53,6 +53,8 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
 .chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:44px;font:600 15px Outfit,sans-serif;cursor:pointer}
 .chip[aria-pressed=true]{background:linear-gradient(135deg,#8b5cf6,#5b3bb8);color:#fff;border-color:transparent}
+.fl{display:grid;grid-template-columns:minmax(6.5em,1fr) minmax(0,16.5em);gap:6px 12px;align-items:center;margin-top:8px}.fl>span{font:600 15px Outfit,sans-serif}.fl small{display:block;font:400 12px Inter,sans-serif;color:var(--mut)}.flb{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.flb button{min-height:44px;min-width:0;border:1px solid var(--line);border-radius:12px;background:var(--field);color:var(--ink);font:600 16px Outfit,sans-serif;cursor:pointer}.flb button[aria-pressed=true]{background:linear-gradient(135deg,#8b5cf6,#5b3bb8);color:#fff;border-color:transparent}
+.card.flw{border-color:#a78bfa;box-shadow:inset 4px 0 0 #a78bfa}
 .chip small{font:500 11px Inter;color:var(--or);display:block}
 .btn{border:0;background:linear-gradient(135deg,#c4b5fd,#a78bfa);color:#170b30;font:700 16px Outfit,sans-serif;border-radius:10px;padding:10px 18px;min-height:44px;cursor:pointer}
 .btn.s{background:var(--card);color:var(--ink);border:1px solid var(--line);font-weight:600}
@@ -269,7 +271,8 @@ nav button .nb{display:inline-block;margin-inline-start:6px;min-width:20px;borde
   <div id="skip"></div>
   <div id="injnote"></div>
   <div id="exs"></div>
-  <label class="f" style="margin-top:6px">Notas de la sesión (sensaciones, sueño, energía…)<textarea id="snotes"></textarea></label>
+  <div id="feel"></div>
+  <label class="f" style="margin-top:6px">Notas de la sesión<textarea id="snotes"></textarea></label>
   <p class="sub" id="injtip" aria-live="polite" style="margin:6px 0 0"></p>
   <div class="tot" id="tot"></div>
   <label class="hyp-t"><input type="checkbox" id="hyp-on"> Frases motivadoras al apuntar series</label>
@@ -592,7 +595,7 @@ function injNote(){
  $('#injnote').innerHTML=s&&injured(s.notes)?`<div class="note injd"><b>🩹 Ojo: el ${fmtD(s.date)} hiciste esta sesión con lesión.</b> Si las marcas bajaron, tenlo en cuenta al comparar.<br>Tu nota: ${esc(s.notes)}</div>`:'';
 }
 function renderLog(){
- renderDays();injNote();const day=curDay();
+ renderDays();injNote();renderFeel();const day=curDay();
  if(!day){$('#exs').innerHTML='<p class="empty">Elige la sesión que has hecho.</p>';$('#tot').innerHTML='';return}
  const saved=S.sessions[sid()];
  if(!day.ex.length){$('#exs').innerHTML='<div class="card"><h2>Crea tu rutina</h2><p class="sub">Tu plan está en blanco. Ve a la pestaña <b>Plan</b>, pon nombre a tus días (Push, Pull, Pierna…) y añade tus ejercicios con sus series y repeticiones. Después vuelve aquí para apuntar cada entreno.</p><button class="btn" id="go-plan">Ir a Plan</button></div>';$('#tot').innerHTML='';return}
@@ -643,6 +646,28 @@ $('#exs').addEventListener('input',ev=>{
  if(t.dataset.k==='adj')d.adj=t.value;else{const i=+t.dataset.i;d.sets[i]=d.sets[i]||{t:slots(e)[i].t};d.sets[i][t.dataset.k]=t.value.trim()}
  storeDraft();updEx(id);updTot();
 });
+/* ---------- sensaciones: se puntúan al terminar el entreno ---------- */
+// Son datos del día (days/<fecha>), no de la sesión: los lee el indicador de fatiga. Cada toque se guarda al momento.
+const FEEL=[['en','Energía','5 = a tope'],['mo','Motivación','5 = al máximo'],['ag','Agujetas','5 = mucho dolor'],['pu','Pump','5 = muy bueno'],['hu','Hambre','5 = mucha'],['di','Digestión','5 = perfecta']];
+const feelV=(d,k)=>num((S.days[d]||{})[k]);
+const feelLeft=d=>FEEL.filter(([k])=>feelV(d,k)==null).length;
+const feelRows=(d,rest)=>`<div data-feel="${esc(d)}">${FEEL.filter(([k])=>!rest||k!=='pu').map(([k,n,h])=>`<div class="fl"><span id="fl-${k}${rest?'-r':''}">${n}<small>${h}</small></span><div class="flb" role="group" aria-labelledby="fl-${k}${rest?'-r':''}">${[1,2,3,4,5].map(v=>`<button data-fk="${k}" data-fv="${v}" aria-pressed="${feelV(d,k)===v}">${v}</button>`).join('')}</div></div>`).join('')}</div>`;
+function renderFeel(){const el=$('#feel'),day=curDay();if(!day||!day.ex.length){el.innerHTML='';return}
+ const left=feelLeft(cur.date),warn=left&&S.sessions[sid()];
+ el.innerHTML=`<div class="card${warn?' flw':''}"><div class="exh"><h2>¿Cómo te has sentido?</h2><span class="pres">${FEEL.length-left}/${FEEL.length}</span></div>
+ <p class="sub">${warn?'<b>Tu sesión está guardada. Te falta puntuar tus sensaciones.</b> Toca un número y se guarda solo.':'Rellénalo al terminar el entreno. Toca un número del 1 (muy bajo) al 5 (muy alto) y se guarda solo.'}</p>${feelRows(cur.date)}</div>`}
+async function feelSet(d,k,v){const o=clone(S.days[d]||{date:d,done:[]});if(num(o[k])===v)delete o[k];else o[k]=String(v);o.savedAt=new Date().toISOString();
+ if(dayDraft&&dayDraft.date===d){if(o[k]==null)delete dayDraft[k];else dayDraft[k]=o[k]}
+ const p=saveDay(d,o);document.querySelectorAll(`[data-feel="${d}"] [data-fk="${k}"]`).forEach(b=>b.setAttribute('aria-pressed',num(o[k])===+b.dataset.fv));
+ const c=$('#feel .card');if(c&&d===cur.date){const left=feelLeft(d);c.querySelector('.pres').textContent=`${FEEL.length-left}/${FEEL.length}`;if(!left&&c.classList.contains('flw')){c.classList.remove('flw');c.querySelector('.sub').textContent='Sensaciones guardadas. Puedes cambiarlas cuando quieras.'}}
+ renderHeader();await p}
+for(const q of['#feel','#v-day'])$(q).addEventListener('click',ev=>{const b=ev.target.closest('[data-fk]');if(b)feelSet(b.closest('[data-feel]').dataset.feel,b.dataset.fk,+b.dataset.fv)});
+// En Dieta y salud: resumen si ese día hay entreno; si es descanso, se puntúa allí.
+function feelDay(d){const ss=sessOn(d);
+ if(!ss.length)return `<p class="sub">Los días de entreno esto se rellena en <b>Registrar</b>, al terminar. Aquí puedes puntuar los días de descanso: 1 es muy bajo y 5 muy alto. Se guarda solo.</p>${feelRows(d,1)}`;
+ const f=FEEL.filter(([k])=>feelV(d,k)!=null);
+ return `<p class="sub">${f.length?f.map(([k,n])=>`${n} <b>${f1(feelV(d,k))}/5</b>`).join(' · '):'Todavía no has puntuado las sensaciones de este entreno.'}</p><button class="btn s" id="feel-go" style="margin-top:8px">${f.length?'Ver o cambiar en Registrar':'Rellenar en Registrar'}</button>`}
+function feelGo(d){const s=sessOn(d).pop();if(!s)return;if(cur.date!==s.date||cur.day!==s.day){cur.date=s.date;cur.day=s.day;$('#date').value=s.date;loadDraft()}show('log');$('#feel').scrollIntoView({block:'center'})}
 /* ---------- cambiar un ejercicio solo hoy ---------- */
 const SWW=['Molestia o lesión','Máquina ocupada','No hay ese material','Otro motivo'];
 const swKey=n=>nrm(n).replace(/[^a-z0-9]+/g,' ').trim();
@@ -719,7 +744,8 @@ $('#tot').addEventListener('click',async ev=>{if(ev.target.id!=='save')return;
  ev.target.disabled=true;
  const dk=drKey();const up=await saveSession(sid(),out);if(bw)await saveBody(cur.date,{date:cur.date,kg:bw});
  drDel(dk);
- toast(up?'Sesión guardada':'Sesión guardada en este dispositivo. Se subirá a la nube al volver la conexión');hype('Well done!','Sesión guardada · '+(out.dayN||''),true);refresh();scrollTo({top:0});
+ toast(up?'Sesión guardada':'Sesión guardada en este dispositivo. Se subirá a la nube al volver la conexión');hype('Well done!','Sesión guardada · '+(out.dayN||''),true);refresh();
+ if(feelLeft(cur.date))$('#feel').scrollIntoView({behavior:'smooth',block:'center'});else scrollTo({top:0});
 });
 
 /* ---------- gráficas ---------- */
@@ -793,7 +819,7 @@ function fatigueOf(X,ref){
  const mr=(a0,a1)=>{let a=0,b=0;for(const s of ss){if(s.date<a0||s.date>a1)continue;for(const id in s.ex||{}){const e=P[id];if(!e)continue;for(const x of sets(s,id)){const rg=x.t==='TS'?e.ts:x.t==='BO'?(e.bo||e.ts):e.r;const mn=rg&&num(rg[0]);if(!mn||!rg[1])continue;b++;if(num(x.r)<mn)a++}}}return{a,b}};
  const m1=mr(rec,ref),m0=mr(addD(ref,-41),addD(rec,-1));
  if(m1.b>=8){const s1=m1.a/m1.b,s0=m0.b>=8?m0.a/m0.b:null;out.push({k:'reps',t:'Reps por debajo del objetivo',w:.15,sev:clamp((s1-.1)/.25-(s0!=null&&s0>=s1?.3:0)),msg:`${Math.round(s1*100)}% de tus series de las últimas 2 semanas se quedaron por debajo del rango del plan${s0!=null?` (antes, ${Math.round(s0*100)}%)`:''}.`})}
- // 3. recuperación: control de cada mañana y datos del reloj
+ // 3. recuperación: sueño, sensaciones y datos del reloj
  const dy=Object.values(X.days||{}).filter(d=>d&&d.date<=ref);const win=(a,b,k)=>dy.filter(d=>d.date>=a&&d.date<=b).map(d=>num(d[k])).filter(v=>v!=null);
  const r0=addD(ref,-6),b0=addD(ref,-35),b1=addD(ref,-7),parts=[];
  const sl=win(r0,ref,'sleep');if(sl.length>=3){const v=avg(sl);parts.push({sev:clamp((7-v)/1.5),txt:`sueño medio ${f1(v)} h`})}
@@ -801,7 +827,7 @@ function fatigueOf(X,ref){
  const hv=win(r0,ref,'hrv'),hb=win(b0,b1,'hrv');if(hv.length>=3&&hb.length>=5){const p=(avg(hv)/avg(hb)-1)*100;parts.push({sev:clamp((-p-5)/15),txt:`VFC ${f0(avg(hv))} ms (${p>0?'+':''}${f0(p)}% frente a tu media)`})}
  const fr=win(r0,ref,'fcr'),fb=win(b0,b1,'fcr');if(fr.length>=3&&fb.length>=5){const d=avg(fr)-avg(fb);parts.push({sev:clamp((d-2)/6),txt:`pulso en reposo ${f0(avg(fr))} lpm (${d>0?'+':''}${f0(d)} frente a tu media)`})}
  if(parts.length){const sv=parts.map(p=>p.sev);out.push({k:'rec',t:'Recuperación, últimos 7 días',w:.3,sev:.6*avg(sv)+.4*Math.max(...sv),msg:capF(parts.sort((a,b)=>b.sev-a.sev).map(p=>p.txt).join(' · '))+'.'})}
- else out.push({k:'rec',t:'Recuperación',sev:null,msg:'Rellena cada mañana sueño, energía, agujetas y motivación en Dieta y salud (al menos 3 días por semana).'});
+ else out.push({k:'rec',t:'Recuperación',sev:null,msg:'Puntúa tus sensaciones al terminar cada entreno, en Registrar, y apunta el sueño en Dieta y salud (al menos 3 días por semana).'});
  // 4. semanas de trabajo sin descargar
  const last=dls[dls.length-1];const st=last?addD(last,DLD):(cfg.start||(ss[0]&&ss[0].date));
  if(st&&st<=ref){const w=Math.floor((pd(ref)-pd(st))/864e5/7+.01);out.push({k:'wk',t:'Semanas seguidas sin descarga',w:.2,sev:clamp((w-4)/4),msg:`${w} ${w===1?'semana':'semanas'} ${last?'desde tu última descarga':'desde el inicio de la temporada'}. Lo habitual es descargar cada 5-8 semanas de trabajo duro.`})}
@@ -811,7 +837,7 @@ function fatigueOf(X,ref){
  return{score,lv,sig:out,enough,dl:dls.find(a=>ref>=a&&ref<addD(a,DLD)),last,dls:(cfg.deloads||[]).slice().sort()};
 }
 function fatHead(F){if(F.dl)return `<div class="fhd" style="color:${LVC.b}"><b>Semana de descarga</b><span>Hasta el ${fmtD(addD(F.dl,DLD-1))}</span></div>`;
- if(!F.lv)return `<div class="fhd" style="color:var(--mut)"><b>Aún faltan datos</b><span>Necesito unas 3 semanas de entrenos y el control de cada mañana para darte un aviso fiable.</span></div>`;
+ if(!F.lv)return `<div class="fhd" style="color:var(--mut)"><b>Aún faltan datos</b><span>Necesito unas 3 semanas de entrenos con sus sensaciones para darte un aviso fiable.</span></div>`;
  return `<div class="fhd" style="color:${LVC[F.lv]}"><b>${FLV[F.lv][0]} · ${F.score}/100</b><span>${FLV[F.lv][1]}</span></div><div class="fmeter" aria-hidden="true"><i style="left:${F.score}%"></i></div>`}
 function renderFat(){const el=$('#fat');if(!el||!S.cfg)return;const F=fatigueOf(S);const dls=F.dls.slice().reverse();
  el.innerHTML=`<div class="exh"><h2>Fatiga y descarga</h2>${F.lv&&!F.dl?`<span class="fdot" style="background:${LVC[F.lv]}"></span>`:''}</div>
@@ -821,7 +847,7 @@ function renderFat(){const el=$('#fat');if(!el||!S.cfg)return;const F=fatigueOf(
  <h3 style="margin:16px 0 6px">Descargas</h3>
  <div class="row"><label class="f">Desde<input type="date" id="dl-date" value="${today()}"></label><button class="btn s" id="dl-start">Marcar semana de descarga</button></div>
  ${dls.length?`<div class="chips" style="margin-top:8px">${dls.map(d=>`<span class="chip" aria-pressed="false">Semana ${weekOf(d)} · ${fmtD(d)} <button class="fx" data-dldel="${esc(d)}" aria-label="Quitar">✕</button></span>`).join('')}</div>`:'<p class="sub" style="margin-top:6px">Todavía no has hecho ninguna descarga.</p>'}
- <details class="nt" style="margin-top:10px"><summary>¿Cómo se calcula?</summary><p>Junto 4 señales y doy una nota de 0 a 100 (más alta, más fatiga). <b>Rendimiento</b> (35%): compara tu fuerza estimada de las 2 últimas sesiones de cada ejercicio con las 3 anteriores, contando el RIR, así que si mueves el mismo peso con menos RIR también cuenta como bajada. <b>Reps por debajo del objetivo</b> (15%): series que no llegan al mínimo del rango del plan. <b>Recuperación</b> (30%): tu control de cada mañana (sueño, energía, agujetas, motivación) y, si los apuntas, la VFC y el pulso en reposo del reloj frente a tu propia media. <b>Semanas sin descarga</b> (20%). Por debajo de 35 vas bien, de 35 a 59 vigila, y desde 60 (o si bajan las marcas y la recuperación a la vez) toca descarga. Lo que apuntas con la palabra «lesión» no cuenta en las marcas ni en las reps.</p></details>`;
+ <details class="nt" style="margin-top:10px"><summary>¿Cómo se calcula?</summary><p>Junto 4 señales y doy una nota de 0 a 100 (más alta, más fatiga). <b>Rendimiento</b> (35%): compara tu fuerza estimada de las 2 últimas sesiones de cada ejercicio con las 3 anteriores, contando el RIR, así que si mueves el mismo peso con menos RIR también cuenta como bajada. <b>Reps por debajo del objetivo</b> (15%): series que no llegan al mínimo del rango del plan. <b>Recuperación</b> (30%): el sueño y las sensaciones que puntúas al terminar el entreno (energía, agujetas, motivación) y, si los apuntas, la VFC y el pulso en reposo del reloj frente a tu propia media. <b>Semanas sin descarga</b> (20%). Por debajo de 35 vas bien, de 35 a 59 vigila, y desde 60 (o si bajan las marcas y la recuperación a la vez) toca descarga. Lo que apuntas con la palabra «lesión» no cuenta en las marcas ni en las reps.</p></details>`;
 }
 let TEAM=null;
 async function loadTeam(force){if(!sb||!profile||profile.role!=='coach')return;if(TEAM&&!force&&Date.now()-TEAM.t<3e5)return;
@@ -1191,9 +1217,8 @@ ${swapCard(D.type)}
    <label class="f">Carbos tomados (g)<input inputmode="numeric" data-ins="${i}.c" value="${esc(x.c||'')}"></label></div>
    <div class="row" style="margin-top:6px;justify-content:space-between"><span id="al-ins-${i}">${insAlerts(x)}</span><button class="btn d" data-insdel="${i}">Quitar</button></div></div>`).join('')||'<p class="empty">Sin dosis registradas este día.</p>'}</div>`:''}
  <div class="card"><h2>Sensaciones y recuperación</h2>
-  <p class="sub">Rellénalo cada mañana (con el sueño de arriba): alimenta el indicador de fatiga de Progreso. 1 es muy bajo y 5 muy alto; en agujetas, 5 es mucho dolor.</p>
-  <div class="row">${fld('en','Energía 1-5',D.en,'','6em','numeric')}${fld('mo','Motivación 1-5',D.mo,'','6em','numeric')}${fld('ag','Agujetas 1-5',D.ag,'','6em','numeric')}${fld('hu','Hambre 1-5',D.hu,'','6em','numeric')}${fld('di','Digestión 1-5',D.di,'','6em','numeric')}${fld('pu','Pump 1-5',D.pu,'','6em','numeric')}</div>
-  <div class="row" style="margin-top:8px">${fld('hrv','VFC del reloj (ms)',D.hrv,'opcional','8em','numeric')}${fld('fcr','Pulso en reposo',D.fcr,'opcional','8em','numeric')}</div>
+  ${feelDay(dd.date)}
+  <div class="row" style="margin-top:14px">${fld('hrv','VFC del reloj (ms)',D.hrv,'opcional','8em','numeric')}${fld('fcr','Pulso en reposo',D.fcr,'opcional','8em','numeric')}</div>
   <p class="sub" style="margin-top:10px">Las medidas semanales están ahora en <a href="#fotos" data-go="fotos">Fotos y medidas</a>.</p>
   <label class="f" style="margin-top:8px">Notas del día<textarea data-f="notes">${esc(D.notes??'')}</textarea></label></div>
  <div class="card"><div class="exh"><h2>Analíticas</h2><div class="row" style="gap:6px"><label class="btn s" style="cursor:pointer">Subir PDF<input type="file" id="lab-pdf" accept="application/pdf,.pdf" hidden></label><button class="btn s" id="lab-new">${S.labs[dd.date]?'Editar la de este día':'Añadir a mano'}</button></div></div>
@@ -1215,6 +1240,7 @@ $('#v-day').addEventListener('click',async ev=>{
  const swi=ev.target.closest('[data-swi]');if(swi){swTxt=swi.dataset.swi.split(/\s+o\s+(?=\d)/i)[0];$('#sw-in').value=swTxt;$('#sw-out').innerHTML=swapHTML(swTxt);return}
  if(ev.target.id==='ins-add'){dayDraft._t=1;const pl=prot().items.find(y=>/insulina/i.test(y[0]));dayDraft.ins.push({h:new Date().toTimeString().slice(0,5),t:'Rápida',u:pl?String(num((pl[1].match(/[\d.,]+/)||[])[0])??''):''});renderDay();return}
  const idl=ev.target.dataset.insdel;if(idl!=null){dayDraft._t=1;dayDraft.ins.splice(+idl,1);renderDay();return}
+ if(ev.target.id==='feel-go'){feelGo(dd.date);return}
  if(ev.target.id==='lab-new'){labForm(dd.date,S.labs[dd.date]||{v:{}});return}
  if(ev.target.id==='lab-save'){const v={};let n='';document.querySelectorAll('[data-lab]').forEach(i=>{if(i.dataset.lab==='_n')n=i.value.trim();else{const x=num(i.value);if(x!=null)v[i.dataset.lab]=x}});if(!Object.keys(v).length){toast('Rellena al menos un valor');return}
   const ld=($('#lab-date')||{}).value||dd.date;if(!/^\d{4}-\d{2}-\d{2}$/.test(ld)){toast('Pon la fecha de la analítica');return}
