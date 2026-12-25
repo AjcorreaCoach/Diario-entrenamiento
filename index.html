@@ -1497,6 +1497,44 @@ function pdfProt(lines){const items=[],notes=[];let w='todos',unit='mg';
   if(got.length){for(const g of got)items.push([g[0],g[1],w]);continue}
   notes.push(l)}
  return {items,notes:notes.join('\n')}}
+/* formato "DIA 1: TIRONES:" + "EJERCICIO: 1X 6 A 9 RIR 0 1X 10 A 14 RIR 0" (también leído por OCR) */
+function ocrFix(p){return ' '+p.toUpperCase().replace(/[|]/g,'1').replace(/(\d)\s*[Xx×]/g,'$1X ').replace(/\b[IL]\s*X/g,'1X').replace(/RIR\s*[OD]/g,'RIR 0').replace(/RIR\s*[IL]\b/g,'RIR 1').replace(/(\d)\s*A\s*[SQ](?=\s|RIR|$)/g,'$1 A 9 ').replace(/(^|\s)X\s*(\d+\s*A)/g,'$11X $2').replace(/\b(\d+)\s*A\s*(\d+)/g,'$1 A $2').replace(/(\d)(RIR)/g,'$1 $2').replace(/\s+/g,' ')+' '}
+function capsPres(p0){const p=ocrFix(p0);const G=[];const rx=/(\d+)\s*X\s*(\d+)\s*(?:A|-)\s*(\d+)\s*(?:RIR\s*(\d))?/g;let m,rest=p;
+ while(m=rx.exec(p)){G.push({n:+m[1],r:[Math.min(+m[2],+m[3]),Math.max(+m[2],+m[3]),+(m[4]||0)]});rest=rest.replace(m[0],' ')}
+ rest=rest.replace(/\s+/g,' ').trim();if(!/[A-Z]{2,}/i.test(rest))rest='';const e={};
+ if(G.length>=2&&G[0].n===1){e.ts=G[0].r;e.bo=G[1].r;e.boN=G.slice(1).reduce((a,g)=>a+g.n,0);if(G.length>2)rest=(p0.trim())}
+ else if(G.length){e.s=G.reduce((a,g)=>a+g.n,0);e.r=G[0].r;if(G.length>1)rest=p0.trim()}
+ else{const k=[...p.matchAll(/(\d+)\s*RIR\s*(\d)/g)];if(k.length){const v=k.map(x=>+x[1]);e.s=k.length;e.r=[Math.min(...v),Math.max(...v),+k[0][2]];rest=p0.trim()}
+  else if(m=p.match(/(\d+)\s*X\s*(\d+)\b/)){e.s=+m[1];e.r=[+m[2],+m[2],0];rest=p.replace(m[0],' ').replace(/\s+/g,' ').trim()}
+  else rest=p0.trim()}
+ e.nt=rest?capW(rest):'';return e}
+const CAPS_DAY=/^d[ií]a\s*(\d+)\s*[:.\-]?\s*(.*?)[:.\s]*$/i;
+function pdfTrainingCaps(lines){const days=[];let d=null,buf='';
+ const junk=l=>(l.match(/[A-Za-zÁÉÍÓÚÑáéíóúñ]{3,}/g)||[]).length===0;
+ const flush=()=>{if(!d||!buf)return;const i=buf.indexOf(':');if(i>0){const n=buf.slice(0,i).trim(),p=buf.slice(i+1);if(n&&/\d/.test(p)){const e=capsPres(p);const o={n:capW(n).replace(/[.\s]+$/,''),nt:e.nt||''};if(e.ts){o.ts=e.ts;o.bo=e.bo;o.boN=e.boN}else if(e.s){o.s=e.s;o.r=e.r}d.ex.push(o)}}buf=''};
+ for(let l of lines){l=String(l).replace(/[—–_”"»«]+/g,' ').replace(/\s+/g,' ').trim();if(!l)continue;const m=l.match(CAPS_DAY);
+  if(m&&m[1].length<=2){flush();d={n:'Día '+m[1]+(m[2]?' · '+capW(m[2]):''),ex:[]};days.push(d);continue}
+  if(!d)continue;if(junk(l)&&!/\d+\s*[xX]?\s*\d*\s*A\s*\d|RIR/i.test(l))continue;
+  if(!l.includes(':')&&!/:\s*$/.test(buf)){const k=l.search(/\s\d\s*[Xx]\s*\d/);if(k>8&&/^[A-ZÁÉÍÓÚÑ]/.test(l)&&(l.slice(0,k).match(/[A-ZÁÉÍÓÚÑ]{3,}/gi)||[]).filter(w=>!/^RIR/i.test(w)).length>=2)l=l.slice(0,k)+':'+l.slice(k)}
+  const open=(buf.match(/\(/g)||[]).length>(buf.match(/\)/g)||[]).length;
+  const done=buf.includes(':')&&/(RIR\s*[0-9OD]|FALLO|REPS?)\s*\)?$/i.test(buf)&&!open;
+  if(buf&&((buf.includes(':')&&l.includes(':'))||(done&&l.length>20&&/^[A-ZÁÉÍÓÚÑ]{2,}/.test(l)))){flush();buf=l;continue}
+  buf=buf?buf+' '+l:l;if(!buf.includes(':'))continue}
+ flush();return days.filter(x=>x.ex.length)}
+/* PDF sin texto legible (escaneo, foto o guardado desde el iPhone con letras rotas): se lee como imagen con OCR */
+const garbled=its=>{const t=its.map(o=>o.s).join(' ');if(t.replace(/\s/g,'').length<40)return true;const ok=(t.match(/[A-Za-zÁÉÍÓÚÑÜáéíóúñü0-9 .,:;()\-+/]/g)||[]).length;const w=(t.match(/\b[A-Za-zÁÉÍÓÚÑáéíóúñ]{4,}\b/g)||[]).length;return ok/t.length<.85||w<5};
+let ocrP=null;
+function ocrLib(){if(!ocrP)ocrP=new Promise((res,rej)=>{if(window.Tesseract)return res(window.Tesseract);const s=document.createElement('script');s.src='./vendor/ocr/tesseract.min.js';s.onload=()=>res(window.Tesseract);s.onerror=()=>{ocrP=null;rej(new Error('no se pudo cargar el lector de imágenes'))};document.head.appendChild(s)});return ocrP}
+async function ocrPdfLines(file,prog){const T=await ocrLib();if(!pdfjsP)pdfjsP=import('./vendor/pdf.min.mjs').then(m=>{m.GlobalWorkerOptions.workerSrc='./vendor/pdf.worker.min.mjs';return m});const pdfjs=await pdfjsP;
+ const doc=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;const base=new URL('./vendor/ocr/',location.href).href;
+ prog('Preparando el lector de imágenes (la primera vez tarda un poco)…');
+ const w=await T.createWorker('spa',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base.replace(/\/$/,''),gzip:true});const out=[];
+ try{for(let i=1;i<=doc.numPages;i++){prog(`Leyendo el PDF como imagen: página ${i} de ${doc.numPages}…`);const pg=await doc.getPage(i);const vp=pg.getViewport({scale:Math.min(2.2,1500/pg.getViewport({scale:1}).width)});
+  const c=document.createElement('canvas');c.width=Math.ceil(vp.width);c.height=Math.ceil(vp.height);const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;
+  const im=x.getImageData(0,0,c.width,c.height),d=im.data;for(let k=0;k<d.length;k+=4){const v=(d[k]*299+d[k+1]*587+d[k+2]*114)/1000<110?0:255;d[k]=d[k+1]=d[k+2]=v}x.putImageData(im,0,0);
+  const r=await w.recognize(c);for(const l of (r.data.lines||[]))if(l.text.trim())out.push(l.text.trim())}}
+ finally{await w.terminate()}
+ return out}
 let peImp=null;
 const lev=(a,b)=>{if(Math.abs(a.length-b.length)>2)return 9;let p=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[b.length]};
 function peMatch(n,pool){const k=looseK(n);let best=null,fz=null;for(const e of pool){const q=looseK(e.n);if(q===k)return e;if(!best&&Math.min(q.length,k.length)>=8&&(k.startsWith(q)||q.startsWith(k)))best=e;if(!fz&&k.length>=6&&lev(k,q)<=2)fz=e}return best||fz}
@@ -1513,16 +1551,18 @@ function renderPeImp(){const el=$('#pimp');if(!el)return;if(!peImp){el.innerHTML
   return `<div style="margin-top:10px"><b>${esc(d.n)}</b> <span class="sub" style="margin:0">${d.ex.length} ejercicios</span>${out.join('')||`<div class="sub" style="margin:2px 0 0">${ordCh?'Mismos ejercicios en otro orden':'Sin cambios en ejercicios ni series'}</div>`}</div>`}).join('');
  const gone=cb.days.filter(x=>!nb.some(d=>d.id===x.id));
  const from=ed.blocks.slice(0,edB).reduce((a,x)=>a+x.w,0)+(+peImp.cw||cb.w)+1;
- el.innerHTML=`<div class="card" style="margin:12px 0;border-color:var(--ord)"><h2>Cambios del PDF de entreno</h2><p class="sub">${esc(peImp.file)}. Comparado con ${esc(cb.n)}. Los ejercicios que ya tenías mantienen su historial y progreso.</p>${sec}${gone.length?`<div style="margin-top:10px">${gone.map(x=>ln('-','Día quitado: '+esc(x.n))).join('')}</div>`:''}
+ el.innerHTML=`<div class="card" style="margin:12px 0;border-color:var(--ord)"><h2>Cambios del PDF de entreno</h2>${peImp.ocr?'<p class="note" style="margin:6px 0">Este PDF no tenía el texto legible y lo he leído como imagen. Repasa los nombres, series y repeticiones antes de crear el plan; luego puedes corregir cualquier cosa en Plan.</p>':''}<p class="sub">${esc(peImp.file)}. Comparado con ${esc(cb.n)}. Los ejercicios que ya tenías mantienen su historial y progreso.</p>${sec}${gone.length?`<div style="margin-top:10px">${gone.map(x=>ln('-','Día quitado: '+esc(x.n))).join('')}</div>`:''}
  ${peImp.empty?`<p class="sub" style="margin-top:12px">${esc(cb.n)} está en blanco, así que lo relleno con este PDF y empieza a contar ya. Puedes cambiar sus semanas aquí arriba.</p><div class="row"><button class="btn" id="pe-ok">Usar este plan</button><button class="btn s" id="pe-no">Cancelar</button></div></div>`:`<div class="row" style="margin-top:12px"><label class="f">Nombre del bloque nuevo<input id="pe-n" value="${esc(peImp.n)}"></label><label class="f">Semanas<input id="pe-w" type="number" inputmode="numeric" min="1" value="${esc(peImp.w)}" style="width:6em"></label><label class="f">Semanas de ${esc(cb.n)}<input id="pe-cw" type="number" inputmode="numeric" min="1" value="${esc(peImp.cw)}" style="width:6em"></label></div>
  <p class="sub" id="pe-from">El bloque nuevo empezará la semana ${from} (${fmtD(wkStart(from))}). Para que empiece antes, baja las semanas de ${esc(cb.n)}.</p>
  <div class="row"><button class="btn" id="pe-ok">Crear bloque</button><button class="btn s" id="pe-no">Cancelar</button></div></div>`}`}
 async function importTrainPdf(f){peImp={err:'Leyendo el PDF…'};renderPeImp();
- try{const its=await pdfItems(f);let days=pdfTraining(its);if(!days.length)days=pdfTrainingTxt(its);if(!days.length){peImp={err:'No he encontrado días con ejercicios en este PDF. Lee dos formatos: tabla con títulos como PUSH A y series "TS 8-10 RIR 0" o "3x10-12", o texto con "Lunes. DIA 1:" y ejercicios con su sistema (A, B, A3, B3) o "4s de 15 a 12". Si el PDF es una foto o un escaneo no tiene texto que leer.'};renderPeImp();return}
+ try{const its=await pdfItems(f);let days=pdfTraining(its);if(!days.length)days=pdfTrainingTxt(its);if(!days.length)days=pdfTrainingCaps(pdfLinesOf(its));let ocr=false;
+  if(!days.length&&garbled(its)){ocr=true;const L=await ocrPdfLines(f,t=>{peImp={err:t};renderPeImp()});days=pdfTrainingCaps(L);if(!days.length)days=pdfTrainingTxt(L.map((s,i)=>({p:1,x:0,y:i*20,s})))}
+  if(!days.length){peImp={err:'No he encontrado días con ejercicios en este PDF. Lee estos formatos: tabla con títulos como PUSH A y series "TS 8-10 RIR 0" o "3x10-12"; texto con "Lunes. DIA 1:" y sistemas (A, B, A3, B3) o "4s de 15 a 12"; o "DIA 1: TIRONES" con "EJERCICIO: 1X 6 A 9 RIR 0  1X 10 A 14 RIR 0".'+(ocr?' Lo he intentado leer como imagen pero no se ve claro.':'')};renderPeImp();return}
   const cb=ed.blocks[edB];const nb=buildBlock(days,cb);const wk=weekOf(today());const before=ed.blocks.slice(0,edB).reduce((a,x)=>a+x.w,0);
   const cw=Math.max(1,Math.min(cb.w,wk-before));const left=ed.total-ed.blocks.reduce((a,x)=>a+x.w,0)+(cb.w-cw);
   const empty=!cb.days.some(d=>d.ex&&d.ex.length);
-  peImp={file:f.name,days:nb,n:empty?cb.n:'Bloque '+(ed.blocks.length+1),cw,w:Math.max(1,Math.min(12,left||4)),empty};renderPeImp();$('#pimp').scrollIntoView({behavior:'smooth',block:'start'})}
+  peImp={file:f.name,days:nb,n:empty?cb.n:'Bloque '+(ed.blocks.length+1),cw,w:Math.max(1,Math.min(12,left||4)),empty,ocr};renderPeImp();$('#pimp').scrollIntoView({behavior:'smooth',block:'start'})}
  catch(e){console.error(e);peImp={err:'No he podido leer el PDF: '+String(e&&e.message||e).slice(0,120)};renderPeImp()}}
 $('#v-plan').addEventListener('change',ev=>{if(ev.target.id==='pe-pdf'){const f=ev.target.files&&ev.target.files[0];ev.target.value='';if(f)importTrainPdf(f)}});
 $('#v-plan').addEventListener('input',ev=>{if(peImp&&!peImp.err&&['pe-n','pe-w','pe-cw'].includes(ev.target.id)){peImp[ev.target.id.slice(3)]=ev.target.value;const cb=ed.blocks[edB];const from=ed.blocks.slice(0,edB).reduce((a,x)=>a+x.w,0)+(+peImp.cw||cb.w)+1;const p=$('#pe-from');if(p)p.textContent=`El bloque nuevo empezará la semana ${from} (${fmtD(wkStart(from))}). Para que empiece antes, baja las semanas de ${cb.n}.`}});
