@@ -2230,7 +2230,9 @@ for(const e of['pause','ended'])$('#ch-b').addEventListener(e,()=>{if(CH.late){C
 
 /* ---------- pagos de clientes (solo coach) ----------
    Se guardan en los docs del propio coach (col "pagos"), que los atletas no pueden leer.
-   pagos/tarifas: {items:[{id,n,months,price}],ahead} · pagos/<id de atleta o m…>: {n,tar,price,due,day,hist:[{d,due,amt,tar}],rem} */
+   pagos/tarifas: {items:[{id,n,months,price}],ahead} · pagos/<id de atleta o m…>: {n,tar,price,due,day,hist:[{d,due,amt,tar,pre}],rem,split}
+   split (pago en 2 veces): {first,base,k,rnw,once}. price y due son SIEMPRE lo que toca cobrar ahora, para que el aviso y el corte automáticos valgan igual;
+   base = precio especial del periodo entero (null = el de la tarifa), k = 1 o 2 (qué pago toca), rnw = día de renovación (solo con k 2), once = solo este periodo. */
 const PG_MES={id:'t1',n:'Mensual',months:1,price:null};
 const PG_DEF={items:[PG_MES,{id:'t3',n:'Trimestral',months:3,price:null},{id:'t6',n:'Semestral',months:6,price:null},{id:'t12',n:'Anual',months:12,price:null}],ahead:7};
 let PG={docs:{},ed:null,edT:false,rem:null,log:null,tf:null};
@@ -2241,6 +2243,19 @@ const pgTar=id=>pgCfg().items.find(t=>t.id===id);
 const eur=n=>n.toLocaleString('es-ES',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})+' €';
 const fmtL=s=>pd(s).toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'});
 const pgPrice=c=>c.price!=null?c.price:(pgTar(c.tar)||{}).price??null;
+/* precio del periodo entero, se pague de una vez o en dos */
+const pgFull=c=>c.split?(c.split.base!=null?c.split.base:(pgTar(c.tar)||{}).price??null):pgPrice(c);
+const cents=n=>Math.round(n*100)/100;
+const pgPart=c=>c.split?(c.split.k===2?'2.º pago de 2':'1.er pago de 2'):'';
+/* tarifa y precio tal como se enseñan en la lista y en la ficha */
+function pgWhat(c){const t=pgTar(c.tar),p=pgPrice(c),f=pgFull(c);return esc(t?t.n:'Tarifa')+(c.split?(f!=null?' · '+eur(f)+' en 2 veces':' en 2 veces')+' · '+pgPart(c)+': '+eur(p):p!=null?' · '+eur(p):'')}
+/* cómo queda el cliente después de cobrarle lo que toca ahora; {err} si no se puede */
+function pgNext(c){const t=pgTar(c.tar),s=c.split,h=x=>[...(c.hist||[]),{d:today(),due:c.due,amt:pgPrice(c),tar:t.n+x,...(s?{pre:{price:c.price,day:c.day,split:clone(s)}}:{})}];let n;
+ if(!s)n={...c,due:addMonths(c.due,t.months,c.day),hist:h('')};
+ else if(s.k===2){n={...c,due:s.rnw,hist:h(' (2.º pago)')};if(s.once){n.price=s.base;delete n.split}else{n.price=s.first;n.split={first:s.first,base:s.base,k:1}}}
+ else{const f=pgFull(c),rest=f==null?null:cents(f-s.first);if(!(rest>0))return{err:'Revisa en Editar el precio y el primer pago de este cliente'};
+  n={...c,due:addMonths(c.due,1,c.day),price:rest,split:{...s,k:2,rnw:addMonths(c.due,t.months,c.day)},hist:h(' (1.er pago)')}}
+ delete n.rem;return n}
 /* suma meses conservando el día original: 31 ene → 30 abr → 31 jul */
 function addMonths(s,n,day){const d=pd(s),y=d.getFullYear(),m=d.getMonth()+n;return ds(new Date(y,m,Math.min(day||d.getDate(),new Date(y,m+1,0).getDate())))}
 function pgCache(){try{localStorage.setItem(pgKey(),JSON.stringify(PG.docs))}catch(e){}}
@@ -2268,13 +2283,15 @@ function pgPill(){const b=$('#t-pagos'),p=$('#pagpill');const on=!!me&&chCoach()
 function pgAlert(){if(!me||!chCoach()||tab==='pagos'||typing()||$('#dlg').style.display==='flex')return;const r=pgRows().filter(x=>x.st==='late'||x.st==='soon');if(!r.length)return;
  const k=LS+'_pagal';if(localStorage.getItem(k)===today())return;localStorage.setItem(k,today());
  ask('💶 Pagos de tus clientes\n\n'+r.slice(0,6).map(x=>`${x.n}: ${pgWhen(x.days).toLowerCase()}`).join('\n')+(r.length>6?`\ny ${r.length-6} más`:''),()=>show('pagos'),'Ver pagos','Luego','btn')}
-function pgMsg(r){const t=pgTar(r.c.tar),p=pgPrice(r.c);return`Hola ${r.n.trim().split(/\s+/)[0]} 👋 Te recuerdo que ${r.days<0?'el '+fmtL(r.c.due)+' tocaba':r.days===0?'hoy toca':'el '+fmtL(r.c.due)+' toca'} renovar tu tarifa${t?' '+t.n.toLowerCase():''}${p!=null?' ('+eur(p)+')':''}. Cuando lo tengas hecho, avísame por aquí. ¡Gracias!`}
-function pgForm(id){const c=PG.docs[id]||{},man=!athletes.some(a=>a.id===id);const T=pgCfg().items;
+function pgMsg(r){const t=pgTar(r.c.tar),p=pgPrice(r.c),k=r.c.split&&r.c.split.k;return`Hola ${r.n.trim().split(/\s+/)[0]} 👋 Te recuerdo que ${r.days<0?'el '+fmtL(r.c.due)+' tocaba':r.days===0?'hoy toca':'el '+fmtL(r.c.due)+' toca'} ${k===2?'el segundo pago de':'renovar'} tu tarifa${t?' '+t.n.toLowerCase():''}${k===1?', primer pago':''}${p!=null?' ('+eur(p)+')':''}. Cuando lo tengas hecho, avísame por aquí. ¡Gracias!`}
+function pgForm(id){const c=PG.docs[id]||{},s=c.split,sp=s?s.base:c.price,man=!athletes.some(a=>a.id===id);const T=pgCfg().items;
  return`<form class="pgf" data-pgf="${esc(id)}">${man?`<label class="f">Nombre<input name="n" required maxlength="60" value="${esc(c.n||'')}"></label>`:''}
  <label class="f">Tarifa<select name="tar">${T.map(t=>`<option value="${esc(t.id)}"${t.id===c.tar?' selected':''}>${esc(t.n)}${t.price!=null?' · '+eur(t.price):''}</option>`).join('')}</select></label>
  <label class="f">Próximo pago<input type="date" name="due" required value="${esc(c.due||'')}"></label>
- <label class="f">Precio especial (€)<input name="price" inputmode="decimal" placeholder="Solo si es distinto al de la tarifa" value="${c.price!=null?esc(String(c.price).replace('.',',')):''}"></label>
- ${man?'':`<label class="hyp-t" style="margin:0"><input type="checkbox" name="auto"${c.auto===false?'':' checked'}> Avisarle automáticamente</label>${AC.on&&pgCut()?`<label class="hyp-t" style="margin:0"><input type="checkbox" name="cutok"${c.nocut?'':' checked'}> Cortarle el acceso si no renueva en ${pgDays(pgCut())}</label>`:''}`}
+ <label class="f">Precio especial (€)<input name="price" inputmode="decimal" placeholder="Solo si es distinto al de la tarifa" value="${sp!=null?esc(String(sp).replace('.',',')):''}"></label>
+ <label class="f">Forma de pago<select name="mode"><option value="">De una vez</option><option value="once"${s&&s.once?' selected':''}>En 2 veces, solo este periodo</option><option value="all"${s&&!s.once?' selected':''}>En 2 veces, siempre</option></select></label>
+ <div class="pgs"${s?'':' hidden'}><label class="f">Primer pago (€)<input name="first" inputmode="decimal" placeholder="Por ejemplo, 200" value="${s?esc(String(s.first).replace('.',',')):''}"></label><p class="sub" style="margin:6px 0 0" data-pgsum></p></div>
+ ${man?'':`<label class="hyp-t" style="margin:0"><input type="checkbox" name="auto"${c.auto===false?'':' checked'}> Avisarle automáticamente</label>${AC.on&&pgCut()?`<label class="hyp-t" style="margin:0"><input type="checkbox" name="cutok"${c.nocut?'':' checked'}> Cortarle el acceso si no paga en ${pgDays(pgCut())}</label>`:''}`}
  <div class="row"><button class="btn" type="submit">Guardar</button><button class="btn s" type="button" data-pg="cancel">Cancelar</button>${PG.docs[id]?`<button class="btn d" type="button" data-pg="del" data-id="${esc(id)}">Quitar</button>`:''}</div></form>`}
 function renderPagos(){const el=$('#v-pagos');if(!me||!chCoach()){el.innerHTML='';return}
  const R=pgRows(),C=pgCfg(),yr=today().slice(0,4);let got=0,np=0;for(const r of R)for(const h of (r.c&&r.c.hist)||[])if(h.d.slice(0,4)===yr){got+=h.amt||0;np++}
@@ -2282,8 +2299,8 @@ function renderPagos(){const el=$('#v-pagos');if(!me||!chCoach()){el.innerHTML='
  const col={late:LVC.r,soon:LVC.y,ok:'var(--up)',none:'var(--mut)'};
  const card=r=>{const c=r.c;if(PG.ed===r.id)return`<div class="fsig pgr"><div><b>${esc(r.n)}</b>${pgForm(r.id)}</div></div>`;
   if(r.st==='none')return`<div class="fsig pgr"><span class="fdot" style="background:${col.none}"></span><div><b>${esc(r.n)}</b><small>Sin tarifa</small><div class="row"><button class="btn s" data-pg="edit" data-id="${esc(r.id)}">Poner tarifa</button></div></div></div>`;
-  const t=pgTar(c.tar),p=pgPrice(c),h=c.hist||[],act=r.st!=='ok';
-  return`<div class="fsig pgr"><span class="fdot" style="background:${col[r.st]}"></span><div><b>${esc(r.n)}</b><small>${esc(t?t.n:'Tarifa')}${p!=null?' · '+eur(p):''}</small><small><span style="color:${col[r.st]};font-weight:700">${pgWhen(r.days)}</span> · ${fmtL(c.due)}</small>${c.rem&&c.rem.due===c.due?`<small>Recordatorio enviado el ${fmtD(c.rem.d)}</small>`:''}${(PG.log||[]).filter(l=>l.athlete_id===r.id&&l.due===c.due).map(l=>`<small>✓ Aviso automático enviado el ${fmtD(ds(new Date(l.sent_at)))}</small>`).join('')}${r.acc&&c.auto===false?'<small>Sin aviso automático</small>':''}${acLine(r)}
+  const h=c.hist||[],act=r.st!=='ok';
+  return`<div class="fsig pgr"><span class="fdot" style="background:${col[r.st]}"></span><div><b>${esc(r.n)}</b><small>${pgWhat(c)}</small><small><span style="color:${col[r.st]};font-weight:700">${pgWhen(r.days)}</span> · ${fmtL(c.due)}</small>${c.split&&c.split.k===2?`<small>Después renueva el ${fmtL(c.split.rnw)}</small>`:''}${c.rem&&c.rem.due===c.due?`<small>Recordatorio enviado el ${fmtD(c.rem.d)}</small>`:''}${(PG.log||[]).filter(l=>l.athlete_id===r.id&&l.due===c.due).map(l=>`<small>✓ Aviso automático enviado el ${fmtD(ds(new Date(l.sent_at)))}</small>`).join('')}${r.acc&&c.auto===false?'<small>Sin aviso automático</small>':''}${acLine(r)}
   <div class="row"><button class="btn${act?'':' s'}" data-pg="paid" data-id="${esc(r.id)}">Ya ha pagado</button>${act?`<button class="btn s" data-pg="rem" data-id="${esc(r.id)}">Recordárselo</button>`:''}<button class="btn s" data-pg="edit" data-id="${esc(r.id)}">Editar</button>${acBtn(r)}</div>
   ${h.length?`<details class="nt"><summary>Pagos anteriores (${h.length})</summary>${h.slice().reverse().map(x=>`<p>${fmtL(x.d)}${x.tar?' · '+esc(x.tar):''}${x.amt!=null?' · '+eur(x.amt):''}</p>`).join('')}<button class="btn s" data-pg="undo" data-id="${esc(r.id)}">Deshacer el último</button></details>`:''}</div></div>`};
  el.innerHTML=`<div class="card"><h2>Pagos de tus clientes</h2><p class="sub">Esta pantalla solo la ves tú. ${PG.log?`A tu cliente le llega un mensaje automático en el chat ${C.ahead?`${C.ahead} ${C.ahead===1?'día':'días'} antes y `:''}el mismo día del pago.`:'Los avisos automáticos al cliente aún no están activados en Supabase.'}</p>
@@ -2295,8 +2312,8 @@ function renderPagos(){const el=$('#v-pagos');if(!me||!chCoach()){el.innerHTML='
  <label class="f">Avisar con antelación (días)<input name="ahead" type="number" inputmode="numeric" min="0" max="60" required value="${C.ahead??7}"></label>${AC.on?`<label class="f" style="margin-top:12px">Días de cortesía antes de cortar el acceso (0 = no se corta solo)<input name="cut" type="number" inputmode="numeric" min="0" max="90" required value="${pgCut()}"></label>`:''}<div class="row" style="margin-top:12px"><button class="btn" type="submit">Guardar tarifas</button><button class="btn s" type="button" data-pg="cancel">Cancelar</button></div></form>`
  :C.items.map(t=>`<p class="pgl"><b>${esc(t.n)}</b><span>cada ${t.months===1?'mes':t.months+' meses'} · ${t.price!=null?eur(t.price):'sin precio'}</span></p>`).join('')+(AC.on?`<p class="pgl"><b>Corte de acceso</b><span>${pgCut()?`solo, tras ${pgDays(pgCut())} de cortesía`:'manual, lo cortas tú'}</span></p>`:'')}</div>`}
 /* resumen del pago dentro de la ficha del cliente */
-function pgFicha(){const el=$('#fi-pay');if(!el||!chCoach())return;const r=pgRows().find(x=>x.id===fiId);if(!r){el.innerHTML='';return}const t=r.c&&pgTar(r.c.tar),p=r.c?pgPrice(r.c):null,col={late:LVC.r,soon:LVC.y,ok:'var(--up)',none:'var(--mut)'}[r.st];
- el.innerHTML=`<div class="fsigs"><button class="fsig fwho" data-fpay="${esc(r.id)}"><span class="fdot" style="background:${col}"></span><div><b>Pago</b><small>${r.st==='none'?'Sin tarifa. Toca para ponerla':`${esc(t?t.n:'Tarifa')}${p!=null?' · '+eur(p):''} · <span style="color:${col};font-weight:700">${pgWhen(r.days)}</span>`}</small></div></button></div>`;
+function pgFicha(){const el=$('#fi-pay');if(!el||!chCoach())return;const r=pgRows().find(x=>x.id===fiId);if(!r){el.innerHTML='';return}const col={late:LVC.r,soon:LVC.y,ok:'var(--up)',none:'var(--mut)'}[r.st];
+ el.innerHTML=`<div class="fsigs"><button class="fsig fwho" data-fpay="${esc(r.id)}"><span class="fdot" style="background:${col}"></span><div><b>Pago</b><small>${r.st==='none'?'Sin tarifa. Toca para ponerla':`${pgWhat(r.c)} · <span style="color:${col};font-weight:700">${pgWhen(r.days)}</span>`}</small></div></button></div>`;
  el.querySelector('button').onclick=()=>{const id=r.id;fiClose();show('pagos');if(tab!=='pagos')return;if(r.st==='none'){PG.ed=id;renderPagos()}const c=$('#v-pagos [data-id="'+id+'"]');if(c)c.closest('.pgr').scrollIntoView({block:'center'})}}
 /* lo que hay escrito ahora mismo en el formulario de tarifas (precio sin convertir) */
 function pgTf(){const f=$('#pg-tf').elements;return PG.tf.map(t=>({id:t.id,n:f['n_'+t.id].value.trim(),months:f['m_'+t.id].value,price:f['p_'+t.id].value.trim()}))}
@@ -2315,14 +2332,30 @@ $('#v-pagos').addEventListener('click',ev=>{const b=ev.target.closest('[data-pg]
  else if(k==='delt'){const u=pgRows().filter(x=>x.c&&x.c.tar===id);if(u.length){toast('La usa '+u[0].n+(u.length>1?' y '+(u.length-1)+' más':'')+': cámbiale antes la tarifa');return}const l=pgTf().filter(t=>t.id!==id);if(!l.length){toast('Tiene que quedar al menos una tarifa');return}PG.tf=l;renderPagos()}
  else if(k==='new'){PG.edT=false;PG.ed=newId('m');renderPagos();const i=$('#v-pagos .pgf input');i&&i.focus()}
  else if(!r)return;
- else if(k==='edit'){PG.edT=false;PG.ed=id;renderPagos()}
+ else if(k==='edit'){PG.edT=false;PG.ed=id;renderPagos();pgSum($('#v-pagos .pgf'))}
  else if(k==='del')ask(`¿Quitar los pagos de ${r.n}? Se borra también su historial de pagos. Su cuenta y su plan no se tocan.`,async()=>{PG.ed=null;await pgDel(id);renderPagos()},'Quitar');
  else if(k==='cut')acCut(id,r.n,'pago');
  else if(k==='open')acOpen(id,r.n);
  else if(k==='rem')pgRemind(r);
- else if(k==='paid'){const c=r.c,t=pgTar(c.tar);if(!t){toast('Elige antes una tarifa en Editar');return}const p=pgPrice(c),nx=addMonths(c.due,t.months,c.day);
-  ask(`¿${r.n} ha pagado${p!=null?' '+eur(p):''}?\n\nSu próximo pago pasará al ${fmtL(nx)}.`,async()=>{const n={...c,due:nx,hist:[...(c.hist||[]),{d:today(),due:c.due,amt:p,tar:t.n}]};delete n.rem;await pgSave(id,n);const x=AC.docs[id];if(x&&x.st==='off'&&x.why==='pago')await acSave(id,{st:'ok'});renderPagos();toast('Pago apuntado')},'Sí, ha pagado','Cancelar','btn')}
- else if(k==='undo'){const h=(r.c.hist||[]).slice(),l=h.pop();if(l)ask(`¿Deshacer el pago del ${fmtL(l.d)}? El próximo pago vuelve al ${fmtL(l.due)}.`,async()=>{await pgSave(id,{...r.c,due:l.due,day:Math.max(pd(l.due).getDate(),r.c.day||0),hist:h});renderPagos()},'Deshacer')}});
+ else if(k==='paid'){const c=r.c,t=pgTar(c.tar);if(!t){toast('Elige antes una tarifa en Editar');return}const p=pgPrice(c),n=pgNext(c);if(n.err){toast(n.err);return}
+  ask(`¿${r.n} ha pagado${p!=null?' '+eur(p):''}${c.split?' ('+pgPart(c)+')':''}?\n\nSu próximo pago pasará al ${fmtL(n.due)}${n.split&&n.split.k===2?', con los '+eur(n.price)+' que faltan':''}.`,async()=>{await pgSave(id,n);const x=AC.docs[id];if(x&&x.st==='off'&&x.why==='pago')await acSave(id,{st:'ok'});renderPagos();toast('Pago apuntado')},'Sí, ha pagado','Cancelar','btn')}
+ else if(k==='undo'){const h=(r.c.hist||[]).slice(),l=h.pop();if(l)ask(`¿Deshacer el pago del ${fmtL(l.d)}? El próximo pago vuelve al ${fmtL(l.due)}.`,async()=>{const n={...r.c,due:l.due,day:Math.max(pd(l.due).getDate(),r.c.day||0),hist:h};if(l.pre)Object.assign(n,l.pre);await pgSave(id,n);renderPagos()},'Deshacer')}});
+/* aplica al cliente n (recién leído del formulario, con price = precio del periodo) la forma de pago elegida. Devuelve el error, o nada */
+function pgSplit(n,old,mode,first){const s=old.split,two=!!(s&&s.k===2);delete n.split;if(!mode&&!two)return;
+ const t=pgTar(n.tar),full=n.price!=null?n.price:t.price,fp=mode?pgNum(first):s.first;
+ if(!(t.months>1))return'Para pagar en 2 veces, la tarifa tiene que ser de 2 meses o más';
+ if(full==null)return'Pon antes el precio: el de la tarifa o uno especial';
+ if(!(fp>0&&fp<full))return'El primer pago tiene que ser un número menor que '+eur(full);
+ const once=mode!=='all';n.split={first:fp,base:n.price,k:two?2:1,...(once?{once:true}:{})};
+ if(!two){n.price=fp;return}
+ /* ya pagó el primero: el día de renovación no depende de cuándo haga el segundo */
+ const om=(pgTar(old.tar)||t).months;n.day=old.day;n.price=cents(full-fp);n.split.rnw=om===t.months?s.rnw:addMonths(s.rnw,t.months-om,old.day);
+ if(n.due>=n.split.rnw)return'El segundo pago tiene que ser antes de la renovación, el '+fmtL(n.split.rnw)}
+/* enseña u oculta el primer pago y calcula el resto mientras escribe */
+function pgSum(f){const el=f.querySelector('[data-pgsum]');if(!el)return;const e=f.elements,on=!!e.mode.value;f.querySelector('.pgs').hidden=!on;if(!on)return;
+ const t=pgTar(e.tar.value),sp=pgNum(e.price.value),full=sp!=null?sp:t&&t.price,a=pgNum(e.first.value),s=(PG.docs[f.dataset.pgf]||{}).split,two=s&&s.k===2,d=e.due.value;
+ el.textContent=a>0&&full>a?(two?`El primer pago ya está hecho. Faltan ${eur(cents(full-a))}.`:`Después pagará ${eur(cents(full-a))}${d?' el '+fmtL(addMonths(d,1)):' al mes siguiente'}.`):full==null?'Pon antes el precio de la tarifa o uno especial.':`El total son ${Number.isNaN(full)?'…':eur(full)}. Escribe cuánto paga la primera vez.`}
+for(const k of ['input','change'])$('#v-pagos').addEventListener(k,ev=>{const f=ev.target.closest('.pgf');if(f)pgSum(f)});
 $('#v-pagos').addEventListener('submit',async ev=>{ev.preventDefault();const f=ev.target,g=k=>(f.elements[k]?f.elements[k].value:'').trim();
  if(f.id==='pg-tf'){const items=pgTf().map(t=>({...t,months:Math.round(+t.months),price:pgNum(t.price)}));if(items.some(t=>Number.isNaN(t.price))){toast('Revisa los precios: solo números, por ejemplo 150 o 149,90');return}
   const old=pgCut(),cut=f.elements.cut?Math.round(+g('cut')):pgCfg().cut,save=async()=>{PG.edT=false;await pgSave('tarifas',{v:2,items,ahead:Math.round(+g('ahead')),cut});renderPagos();toast('Tarifas guardadas')};
@@ -2330,6 +2363,7 @@ $('#v-pagos').addEventListener('submit',async ev=>{ev.preventDefault();const f=e
   if(hit.length)ask(`Con ${pgDays(cut)} de cortesía se quedan ya sin acceso: ${hit.map(x=>x.n).join(', ')}. ¿Guardar?`,save,'Sí, guardar');else await save();return}
  const id=f.dataset.pgf;if(!id)return;const price=pgNum(g('price'));if(Number.isNaN(price)){toast('Revisa el precio: solo números, por ejemplo 150 o 149,90');return}
  const old=PG.docs[id]||{},a=athletes.find(x=>x.id===id),dt=g('due');const n={...old,n:a?(a.name||a.email):g('n'),tar:g('tar'),price,due:dt,day:old.due===dt&&old.day?old.day:pd(dt).getDate(),hist:old.hist||[]};if(f.elements.auto)n.auto=f.elements.auto.checked;if(f.elements.cutok)n.nocut=!f.elements.cutok.checked;
+ const bad=pgSplit(n,old,g('mode'),g('first'));if(bad){toast(bad);return}
  PG.ed=null;if(!((PG.docs.tarifas||{}).items||[]).some(t=>t.id===n.tar))await pgSave('tarifas',{...clone(pgCfg()),v:2});await pgSave(id,n);renderPagos();toast('Guardado')});
 /* ---------- cuestionario inicial del cliente y lista de clientes del coach ----------
    docs col 'intake': id 'main' = respuestas del cliente {st:'draft'|'sent',step,a:{},ph:{},poses:[],adj:[],m:{},consent,sentAt};
@@ -2479,7 +2513,7 @@ async function accPull(){if(!me||!profile||isCoach())return true;const o=ACC;awa
 function accWipe(){try{localStorage.removeItem(LS+'_'+me.id)}catch(e){}}
 function accDraw(){if(!me||ACC==='ok')return;$('#auth').hidden=false;$('#app').hidden=true;const n=CH.ok?chUnread(me.id):0,q=ACC==='pend'&&inkPending(),sent=S.intake.main&&S.intake.main.st==='sent';
  const[t,p]=ACC==='pend'?['Ya tienes tu cuenta',q?'Rellena tu cuestionario inicial. Cuando tu coach te acepte, podrás entrar.':(sent?'Tu cuestionario está enviado. ':'')+'Tu coach tiene que aceptarte. En cuanto lo haga, podrás entrar.']
-  :ACC==='pago'?['Tu acceso está en pausa','Tienes pendiente renovar tu tarifa. En cuanto tu coach confirme el pago, vuelves a entrar. Tus entrenos y tus datos siguen guardados.']
+  :ACC==='pago'?['Tu acceso está en pausa','Tienes pendiente un pago de tu tarifa. En cuanto tu coach confirme el pago, vuelves a entrar. Tus entrenos y tus datos siguen guardados.']
   :['Tu acceso está en pausa','Escribe a tu coach si crees que es un error. Tus datos siguen guardados.'];
  $('#auth-box').innerHTML=`<img src="logo.png" alt="AJ Correa Coach" class="alogo"><h1>${t}</h1><p class="sub">${p}</p><div style="display:grid;gap:10px;margin-top:18px">${q?`<button class="btn" data-acc="ink">${S.intake.main?'Seguir con el cuestionario':'Rellenar el cuestionario'}</button>`:''}${CH.ok?`<button class="btn${q?' s':''}" data-acc="chat">Escribir a mi coach${n?` (${n} sin leer)`:''}</button>`:''}<button class="btn s" data-acc="again">Comprobar de nuevo</button><button class="btn s" data-acc="out">Cerrar sesión</button></div>`}
 $('#auth').addEventListener('click',async ev=>{const b=ev.target.closest('[data-acc]');if(!b)return;const k=b.dataset.acc;if(k==='ink')inkOpen();else if(k==='chat')chOpenTo(me.id);else if(k==='out')ask('¿Cerrar sesión en este dispositivo?',logout,'Cerrar sesión');

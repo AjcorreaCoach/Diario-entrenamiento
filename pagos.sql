@@ -31,12 +31,12 @@ declare
   meses text[] := array['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 begin
   for r in
-    select x.coach, x.athlete, x.nombre, x.due, x.ahead, t.tar, coalesce(x.precio, t.precio) as precio
+    select x.coach, x.athlete, x.nombre, x.due, x.ahead, x.parte, t.tar, coalesce(x.precio, t.precio) as precio
     from (
       select d.user_id as coach, p.id as athlete, coalesce(nullif(trim(p.name),''), split_part(p.email,'@',1)) as nombre,
         case when d.data->>'due' ~ '^\d{4}-\d{2}-\d{2}$' then (d.data->>'due')::date end as due,
         case when jsonb_typeof(d.data->'price') = 'number' then (d.data->>'price')::numeric end as precio,
-        d.data->>'tar' as tid, cf.data as cfg,
+        d.data->>'tar' as tid, d.data->'split'->>'k' as parte, cf.data as cfg,
         case when jsonb_typeof(cf.data->'ahead') = 'number' then (cf.data->>'ahead')::numeric::int else 7 end as ahead
       from public.docs d
       join public.profiles c on c.id = d.user_id and c.role = 'coach'
@@ -58,7 +58,9 @@ begin
       if not found then continue; end if;
       precio := case when r.precio is null then '' when r.precio = trunc(r.precio) then ' (' || trunc(r.precio)::text || ' €)'
         else ' (' || replace(round(r.precio, 2)::text, '.', ',') || ' €)' end;
-      que := 'renovar tu tarifa' || coalesce(' ' || lower(r.tar), '') || precio;
+      -- Pago en 2 veces: parte = '1' o '2'; el precio ya es el de esa parte.
+      que := case when r.parte = '2' then 'el segundo pago de' else 'renovar' end || ' tu tarifa' || coalesce(' ' || lower(r.tar), '')
+        || case when r.parte = '1' then ', primer pago' else '' end || precio;
       msg := 'Hola ' || split_part(trim(r.nombre), ' ', 1) || ' 👋 '
         || case when hoy = r.due then 'Hoy toca '
                 else 'El ' || extract(day from r.due)::int || ' de ' || meses[extract(month from r.due)::int]
