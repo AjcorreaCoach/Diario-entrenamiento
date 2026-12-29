@@ -50,3 +50,9 @@ Pega `acceso.sql` en Supabase > SQL Editor y pulsa Run (después de `setup.sql`,
 ## Mensajes programados, fotos y audios en el chat
 Pega `mejoras.sql` en Supabase > SQL Editor y pulsa Run, y vuelve a desplegar `chat-push` con el código actualizado para que los mensajes programados suenen en el móvil.
 Hasta entonces se puede escribir a varios clientes, pero no programar ni enviar fotos o audios: esos botones no aparecen.
+
+## Pausar el plan
+Plan > «Pausar el plan» (la pone el coach, para sí mismo o para un cliente). Se guarda en `config/main` (`pauses`: `[{id,from,back}]`, `back` vacío si no hay fecha de vuelta).
+- Una semana con 4 días o más de pausa no cuenta: la numeración del plan, los bloques y el inicio de la preparación se retrasan solos.
+- No hay fallos de adherencia ni avisos de fatiga o de revisión en pausa, y tras 7 días o más la fatiga se compara solo con lo hecho desde la vuelta.
+- Fotos y medidas se guardan por semana de calendario (`calWk`); el número que se muestra es el del plan (`weekOf`).
