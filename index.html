@@ -239,6 +239,7 @@ nav button .nb{display:inline-block;margin-inline-start:6px;min-width:20px;borde
   <div class="season" id="season"></div>
   <div class="slab" id="slab"></div>
   <div class="kpis" id="kpis"></div>
+  <button class="fpill" id="pspill" hidden></button>
   <button class="fpill" id="fatpill" hidden></button>
   <button class="fpill chkp" id="draftpill" hidden></button>
   <button class="fpill chkp" id="chkpill" hidden></button>
@@ -370,6 +371,7 @@ nav button .nb{display:inline-block;margin-inline-start:6px;min-width:20px;borde
   </div>
  </section>
  <section id="v-plan" hidden>
+  <div id="pausebox"></div>
   <div id="mytpl"></div><div id="tplbox"></div><div id="coachbox"></div>
   <div class="card">
    <h2>Temporada</h2>
@@ -501,8 +503,25 @@ async function delSession(id){delete S.sessions[id];lsSave();return op({op:'del'
 const sessList=()=>Object.values(S.sessions).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.savedAt||'')<(b.savedAt||'')?-1:1);
 
 /* ---------- temporada y bloques ---------- */
-const wkS=d=>addD(S.cfg.start,(weekOf(d)-1)*7);
-const weekOf=date=>Math.floor((pd(date)-pd(S.cfg.start))/6048e5)+1;
+// Pausas: cfg.pauses=[{id,from,back}]. «from» es el primer día parado y «back» el día que vuelve ('' = aún no se sabe).
+// calWk = semana de calendario (fotos y medidas se guardan con ese número); weekOf = semana del plan, que no avanza en pausa.
+const dDiff=(a,b)=>Math.round((pd(b)-pd(a))/864e5);
+const pausesOf=c=>((c&&c.pauses)||[]).filter(p=>p&&p.from).sort((a,b)=>a.from<b.from?-1:1);
+const pauseOn=(d,c=S.cfg)=>pausesOf(c).find(p=>d>=p.from&&(!p.back||d<p.back))||null;
+const pausedDays=(a,b,c=S.cfg)=>pausesOf(c).reduce((n,p)=>n+Math.max(0,dDiff(p.from>a?p.from:a,p.back&&p.back<b?p.back:b)),0);// en [a, b)
+const calWk=(date,c=S.cfg)=>Math.floor(dDiff(c.start,date)/7)+1;
+const wkStart=(w,c=S.cfg)=>addD(c.start,(w-1)*7);
+const wkOff=(w,c=S.cfg)=>pausesOf(c).length?pausedDays(wkStart(w,c),wkStart(w+1,c),c):0;
+const wkPaused=(w,c=S.cfg)=>w>=1&&wkOff(w,c)>=4;// semana parada: 4 días o más
+const planWk=(w,c=S.cfg)=>{let n=w;if(pausesOf(c).length)for(let i=1;i<w;i++)if(wkPaused(i,c))n--;return n};// en pausa, la semana a la que se vuelve
+const weekOf=(date,c=S.cfg)=>planWk(calWk(date,c),c);
+// Lunes en que empieza la semana n del plan; null si depende de una pausa sin fecha de vuelta.
+function planStart(n,c=S.cfg){const o=pausesOf(c).find(p=>!p.back),lim=n+60+(o?0:pausesOf(c).reduce((a,p)=>a+Math.ceil(dDiff(p.from,p.back)/7)+1,0));
+ for(let w=1,k=0;w<=lim;w++){if(o&&wkStart(w,c)>o.from)return null;if(!wkPaused(w,c)&&++k===n)return wkStart(w,c)}return null}
+const wkPlan=(w,n)=>{const k=Math.min(7,wkOff(w));return k?Math.round(n*(7-k)/7):n};// sesiones que tocan en una semana con días de pausa
+const wkN=w=>wkPaused(w)?'Pausa':planWk(w);
+const wkT=w=>wkPaused(w)?'Pausa':'Semana '+planWk(w);
+const wkS=d=>wkStart(calWk(d));
 function blockRanges(){let w=1;return S.cfg.blocks.map(b=>{const r={b,from:w,to:w+b.w-1};w+=b.w;return r})}
 function blockFor(date){const wk=weekOf(date);const r=blockRanges();return(r.find(x=>wk>=x.from&&wk<=x.to)||(wk<1?r[0]:r[r.length-1])).b}
 function exIndex(){const m={};if(!S.cfg)return m;for(const b of S.cfg.blocks)for(const d of b.days)for(const e of d.ex)m[e.id]={...e,day:d.id};return m}
@@ -540,7 +559,7 @@ const curDay=()=>curBlock().days.find(d=>d.id===cur.day);
 // Orden de los días: si haces un día antes de otro, el que te saltaste queda pendiente y al recuperarlo no se pierde el sitio en el plan.
 function daySeq(b,l){const ids=b.days.map(d=>d.id),n=ids.length,mx=Math.floor((n-1)/2);let h=-1,pend={};
  for(const s of l){const i=ids.indexOf(s.day);if(i<0){h=-1;pend={};continue}
-  for(const k in pend)if(addD(pend[k].date,7)<s.date)delete pend[k];
+  for(const k in pend)if(dDiff(pend[k].date,s.date)-pausedDays(pend[k].date,s.date)>7)delete pend[k];
   const st=h<0?1:(i-h+n)%n;
   if(st!==1&&pend[s.day]){delete pend[s.day];continue}
   delete pend[s.day];if(st>1&&st-1<=mx)for(let k=1;k<st;k++)pend[ids[(h+k)%n]]=s;
@@ -548,7 +567,7 @@ function daySeq(b,l){const ids=b.days.map(d=>d.id),n=ids.length,mx=Math.floor((n
  return{next:ids[(h+1)%n],pend}}
 const nextDay=()=>daySeq(curBlock(),sessList().filter(s=>s.date<=cur.date)).next;
 const skKey=(d,s)=>uid+'|'+d+'|'+s.date;const skGet=()=>{try{return JSON.parse(localStorage.getItem(LS+'_skip')||'[]')}catch(e){return[]}};
-function skipped(){const o=skGet();return Object.entries(daySeq(curBlock(),sessList().filter(s=>s.date<=cur.date)).pend).filter(([d,s])=>addD(s.date,7)>=cur.date&&!o.includes(skKey(d,s)))}
+function skipped(){const o=skGet();return Object.entries(daySeq(curBlock(),sessList().filter(s=>s.date<=cur.date)).pend).filter(([d,s])=>dDiff(s.date,cur.date)-pausedDays(s.date,cur.date)<=7&&!o.includes(skKey(d,s)))}
 // Cambio puntual: vive solo en el entreno de esa fecha (draft.swap y, al guardar, ex[id].sub). El plan no se toca.
 function dayEx(){const day=curDay();if(!day)return[];const w=draft&&draft.swap||{},out=[];
  for(const e of day.ex){const x=w[e.id];if(!x||x.keep)out.push(x?{...e,part:1}:e);if(x)out.push({...e,id:x.id,n:x.n,m:x.m,nt:'',of:e.id,ofN:e.n,why:x.why||''})}return out}
@@ -578,10 +597,10 @@ $('#draftpill').addEventListener('click',()=>{const d=drPending()[0];if(!d)retur
  ask(`${dayName(d)} del ${fmtD(d.date)}, series apuntadas sin guardar: ${drSets(d)}.\n\nÁbrelo, revísalo y pulsa Guardar sesión.`,go,'Abrir entreno','Ahora no','btn');
 });
 function renderDays(){
- const b=curBlock();if(!b.days.find(d=>d.id===cur.day))cur.day=null;const nd=nextDay();const wk=weekOf(cur.date);
- $('#wkinfo').textContent=wk>=1?`Semana ${wk} de ${S.cfg.total} · ${b.n}`:`Antes del inicio de la temporada · ${b.n}`;
- $('#days').innerHTML=b.days.map(d=>`<button class="chip" data-d="${esc(d.id)}" aria-pressed="${cur.day===d.id}">${esc(d.n)}${d.id===nd?'<small>toca hoy</small>':''}</button>`).join('');
- $('#skip').innerHTML=skipped().filter(([d])=>d!==nd&&d!==cur.day).map(([d,s])=>{const n=esc(b.days.find(x=>x.id===d).n);return `<div class="note" style="margin-bottom:12px">Tienes <b>${n}</b> pendiente: el ${fmtD(s.date)} hiciste ${esc(dayName(s))} en su lugar. Tu plan sigue igual.<div class="row" style="margin-top:8px"><button class="btn s" data-skgo="${esc(d)}">Hacer ${n} ahora</button><button class="btn s" data-skno="${esc(skKey(d,s))}">No lo voy a hacer</button></div></div>`}).join('');
+ const b=curBlock();if(!b.days.find(d=>d.id===cur.day))cur.day=null;const nd=nextDay();const wk=weekOf(cur.date),ps=pauseOn(cur.date);
+ $('#wkinfo').textContent=ps?`Plan en pausa${ps.back?' hasta el '+fmtD(ps.back):''}. No tienes que entrenar; al volver sigues por la semana ${pauseBackWk(ps)}.`:wk>=1?`Semana ${wk} de ${S.cfg.total} · ${b.n}`:`Antes del inicio de la temporada · ${b.n}`;
+ $('#days').innerHTML=b.days.map(d=>`<button class="chip" data-d="${esc(d.id)}" aria-pressed="${cur.day===d.id}">${esc(d.n)}${d.id===nd?`<small>${ps?'al volver':'toca hoy'}</small>`:''}</button>`).join('');
+ $('#skip').innerHTML=ps?'':skipped().filter(([d])=>d!==nd&&d!==cur.day).map(([d,s])=>{const n=esc(b.days.find(x=>x.id===d).n);return `<div class="note" style="margin-bottom:12px">Tienes <b>${n}</b> pendiente: el ${fmtD(s.date)} hiciste ${esc(dayName(s))} en su lugar. Tu plan sigue igual.<div class="row" style="margin-top:8px"><button class="btn s" data-skgo="${esc(d)}">Hacer ${n} ahora</button><button class="btn s" data-skno="${esc(skKey(d,s))}">No lo voy a hacer</button></div></div>`}).join('');
 }
 $('#skip').addEventListener('click',ev=>{const g=ev.target.closest('[data-skgo]'),x=ev.target.closest('[data-skno]');
  if(g){cur.day=g.dataset.skgo;loadDraft();renderLog()}
@@ -603,6 +622,7 @@ function renderLog(){
   const d=draft.ex[e.id]||{};const prev=prevFor(e.id,cur.date,saved,e.of);const sl=slots(e);const pset=prev?exSets(prev.s,e.id):[];
   const lastAdj=prev&&prev.s.ex[e.id].adj||'';
   let hint='';if(pset.length){const t=pset[0];const top=sl[0].r[1];if(top&&num(t.r)>=top)hint=`La última vez hiciste ${num(t.r)} reps con ${f1(num(t.kg)||0)} kg en la ${t.t}: toca subir peso.`}
+  if(prev&&pausedDays(prev.s.date,cur.date)>=7)hint='Es la primera vez tras la pausa. Esa marca es de antes de parar: úsala solo como referencia.';
   const inj=injPrev(e.id,cur.date,saved,e.of);let injH='';
   if(inj){hint='';const own=inj.s.ex[e.id].adj||'';injH=`<div class="inj"><b>🩹 ${exSets(inj.s,e.id).length?'La última vez fue con lesión':`El ${fmtD(inj.s.date)} no lo hiciste por la lesión`}</b>${injured(own)?`: ${esc(own)}`:''}</div>${inj.ok&&inj.ok!==prev?`<div>Antes de la lesión (${fmtD(inj.ok.s.date)}): <b>${esc(setStr(exSets(inj.ok.s,e.id)))}</b></div>`:''}`}
   return `<div class="ex" data-ex="${esc(e.id)}">
@@ -761,7 +781,7 @@ function lineChart(svg,pts,{unit='',color='var(--or)',fmt=f1}={}){
  const d=pts.map((p,i)=>(i?'L':'M')+X(p.x).toFixed(1)+','+Y(p.y).toFixed(1)).join('');const lp=pts[pts.length-1];
  svg.innerHTML=g+`<path d="${d}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>`+pts.map(p=>`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="4" fill="${p.c||color}"><title>${esc(p.l||fmt(p.y)+unit)}</title></circle>`).join('')+`<text x="${Math.max(L+40,Math.min(X(lp.x),W-R))}" y="${Y(lp.y)-9}" text-anchor="end" font-size="12" font-weight="700" fill="var(--ink)">${fmt(lp.y)}${unit}</text>`;
 }
-const weeksSeason=()=>{const cw=Math.max(1,Math.min(weekOf(today()),S.cfg.total));const a=[];for(let w=Math.max(1,cw-9);w<=cw;w++)a.push(w);return a};
+const weeksSeason=()=>{let cw=Math.max(1,calWk(today()));while(cw>1&&planWk(cw)>S.cfg.total)cw--;const a=[];for(let w=Math.max(1,cw-9);w<=cw;w++)a.push(w);return a};
 
 /* ---------- progreso ---------- */
 function renderProg(){
@@ -777,8 +797,8 @@ function renderProg(){
  const wk=wkS(today());const mus={};for(const s of sessList())if(wkS(s.date)===wk)for(const id in s.ex||{}){const m=s.ex[id].m||exMus(id);mus[m]=(mus[m]||0)+exSets(s,id).length}
  const plannedM={};for(const d of b.days)for(const e of d.ex)plannedM[e.m]=(plannedM[e.m]||0)+slots(e).length;
  $('#bars-mus').innerHTML=Object.keys(plannedM).sort((a,b)=>plannedM[b]-plannedM[a]).map(m=>{const v=mus[m]||0,p=plannedM[m];return `<div class="b"><span>${esc(m)}</span><span class="t"><i style="left:0;width:${Math.min(100,v/p*100)}%;background:var(--ink)"></i></span><span class="v">${v}/${p}</span></div>`}).join('');
- const cnt={};for(const s of sessList()){const w=weekOf(s.date);cnt[w]=(cnt[w]||0)+1}
- $('#bars-adh').innerHTML=weeksSeason().map(w=>{const c=cnt[w]||0;const p=blockFor(addD(S.cfg.start,(w-1)*7)).days.length;return `<div class="b"><span>Semana ${w}</span><span class="t"><i style="left:0;width:${Math.min(100,c/p*100)}%;background:${c>=p?'var(--up)':'var(--or)'}"></i></span><span class="v">${c}/${p}</span></div>`}).join('');
+ const cnt={};for(const s of sessList()){const w=calWk(s.date);cnt[w]=(cnt[w]||0)+1}
+ $('#bars-adh').innerHTML=weeksSeason().map(w=>{const c=cnt[w]||0;const p=wkPlan(w,blockFor(wkStart(w)).days.length);if(wkPaused(w))return `<div class="b"><span>Pausa</span><span class="t"></span><span class="v" style="color:var(--mut)">${c||'—'}</span></div>`;return `<div class="b"><span>Semana ${planWk(w)}</span><span class="t"><i style="left:0;width:${Math.min(100,c/Math.max(1,p)*100)}%;background:${c>=p?'var(--up)':'var(--or)'}"></i></span><span class="v">${c}/${p}</span></div>`}).join('');
  const ton={};for(const s of sessList()){let v=0;for(const id in s.ex||{})v+=vol(exSets(s,id));const w=wkS(s.date);ton[w]=(ton[w]||0)+v}
  lineChart($('#ch-ton'),Object.keys(ton).sort().slice(-20).map(w=>({x:pd(w).getTime(),y:ton[w],l:'Semana del '+fmtD(w)+': '+f0(ton[w])+' kg'})),{color:'var(--skyd)',fmt:v=>v>=1000?f1(v/1000)+'k':f0(v),unit:' kg'});
  const bws=Object.values(S.body).filter(b=>b.kg).sort((a,b)=>a.date<b.date?-1:1);
@@ -791,7 +811,7 @@ function drawEx(){
  const best=h.reduce((m,x)=>Math.max(m,x.b.e),0);
  $('#pg-title').textContent=exName(id);
  $('#pg-sub').textContent=h.length?`1RM estimado de la top set. Mejor marca: ${f1(best)} kg en ${h.length} sesiones.`:'Todavía no hay registros de este ejercicio.';
- $('#tb-ex').innerHTML=h.length?'<thead><tr><th>Fecha</th><th>Series (kg×reps)</th><th>Volumen</th><th>1RM est.</th></tr></thead><tbody>'+h.slice().reverse().map((x,i,a)=>{const p=a[i+1];const c=p&&p.b.e?x.b.e-p.b.e:0;return `<tr><td class="n">${fmtD(x.s.date)}${x.s.wk?' · S'+x.s.wk:''}${injEx(x.s,id)?' <b class="inj">🩹 lesión</b>':''}</td><td>${esc(setStr(exSets(x.s,id)))}</td><td>${f0(vol(exSets(x.s,id)))}</td><td class="n"><b>${f1(x.b.e)}</b> ${p?`<span class="badge ${c>0?'u':c<0?'d':'e'}">${c>0?'▲':c<0?'▼':'='}</span>`:''}${x.b.e===best&&best?' · mejor':''}</td></tr>`}).join('')+'</tbody>':'';
+ $('#tb-ex').innerHTML=h.length?'<thead><tr><th>Fecha</th><th>Series (kg×reps)</th><th>Volumen</th><th>1RM est.</th></tr></thead><tbody>'+h.slice().reverse().map((x,i,a)=>{const p=a[i+1];const c=p&&p.b.e?x.b.e-p.b.e:0;return `<tr><td class="n">${fmtD(x.s.date)}${weekOf(x.s.date)>=1?' · S'+weekOf(x.s.date):''}${injEx(x.s,id)?' <b class="inj">🩹 lesión</b>':''}</td><td>${esc(setStr(exSets(x.s,id)))}</td><td>${f0(vol(exSets(x.s,id)))}</td><td class="n"><b>${f1(x.b.e)}</b> ${p?`<span class="badge ${c>0?'u':c<0?'d':'e'}">${c>0?'▲':c<0?'▼':'='}</span>`:''}${x.b.e===best&&best?' · mejor':''}</td></tr>`}).join('')+'</tbody>':'';
 }
 $('#pg-ex').addEventListener('change',drawEx);
 
@@ -804,7 +824,8 @@ function planIdx(cfg){const m={};for(const b of (cfg&&cfg.blocks)||[])for(const 
 function fatigueOf(X,ref){
  ref=ref||today();const cfg=X.cfg||{};const dls=(cfg.deloads||[]).filter(a=>a<=ref).sort();
  const inDl=d=>dls.some(a=>d>=a&&d<addD(a,DLD));
- const ss=Object.values(X.sessions||{}).filter(s=>s&&s.date&&s.date<=ref&&!inDl(s.date)).sort((a,b)=>a.date<b.date?-1:1);
+ const ps=pauseOn(ref,cfg),rb=pausesOf(cfg).filter(p=>p.back&&p.back<=ref&&dDiff(p.from,p.back)>=7).map(p=>p.back).sort().pop()||'';// tras una pausa de 7 días o más se compara desde la vuelta
+ const ss=Object.values(X.sessions||{}).filter(s=>s&&s.date&&s.date<=ref&&s.date>=rb&&!inDl(s.date)).sort((a,b)=>a.date<b.date?-1:1);
  const sets=(s,id)=>injEx(s,id)?[]:(s.ex&&s.ex[id]&&!s.ex[id].sub&&s.ex[id].sets||[]).filter(x=>num(x.r)>0);// sin lo hecho con lesión ni los cambios puntuales
  const rec=addD(ref,-13),P=planIdx(cfg),out=[];
  // 1. rendimiento: fuerza estimada contando el RIR (kg × (reps + RIR))
@@ -820,7 +841,7 @@ function fatigueOf(X,ref){
  const m1=mr(rec,ref),m0=mr(addD(ref,-41),addD(rec,-1));
  if(m1.b>=8){const s1=m1.a/m1.b,s0=m0.b>=8?m0.a/m0.b:null;out.push({k:'reps',t:'Reps por debajo del objetivo',w:.15,sev:clamp((s1-.1)/.25-(s0!=null&&s0>=s1?.3:0)),msg:`${Math.round(s1*100)}% de tus series de las últimas 2 semanas se quedaron por debajo del rango del plan${s0!=null?` (antes, ${Math.round(s0*100)}%)`:''}.`})}
  // 3. recuperación: sueño, sensaciones y datos del reloj
- const dy=Object.values(X.days||{}).filter(d=>d&&d.date<=ref);const win=(a,b,k)=>dy.filter(d=>d.date>=a&&d.date<=b).map(d=>num(d[k])).filter(v=>v!=null);
+ const dy=Object.values(X.days||{}).filter(d=>d&&d.date<=ref&&!pauseOn(d.date,cfg));const win=(a,b,k)=>dy.filter(d=>d.date>=a&&d.date<=b).map(d=>num(d[k])).filter(v=>v!=null);
  const r0=addD(ref,-6),b0=addD(ref,-35),b1=addD(ref,-7),parts=[];
  const sl=win(r0,ref,'sleep');if(sl.length>=3){const v=avg(sl);parts.push({sev:clamp((7-v)/1.5),txt:`sueño medio ${f1(v)} h`})}
  for(const[k,l,bad]of[['en','energía',0],['mo','motivación',0],['ag','agujetas',1]]){const a=win(r0,ref,k);if(a.length>=3){const v=avg(a);parts.push({sev:bad?clamp((v-2.5)/1.5):clamp((3.5-v)/1.5),txt:`${l} ${f1(v)}/5`})}}
@@ -829,21 +850,22 @@ function fatigueOf(X,ref){
  if(parts.length){const sv=parts.map(p=>p.sev);out.push({k:'rec',t:'Recuperación, últimos 7 días',w:.3,sev:.6*avg(sv)+.4*Math.max(...sv),msg:capF(parts.sort((a,b)=>b.sev-a.sev).map(p=>p.txt).join(' · '))+'.'})}
  else out.push({k:'rec',t:'Recuperación',sev:null,msg:'Puntúa tus sensaciones al terminar cada entreno, en Registrar, y apunta el sueño en Dieta y salud (al menos 3 días por semana).'});
  // 4. semanas de trabajo sin descargar
- const last=dls[dls.length-1];const st=last?addD(last,DLD):(cfg.start||(ss[0]&&ss[0].date));
- if(st&&st<=ref){const w=Math.floor((pd(ref)-pd(st))/864e5/7+.01);out.push({k:'wk',t:'Semanas seguidas sin descarga',w:.2,sev:clamp((w-4)/4),msg:`${w} ${w===1?'semana':'semanas'} ${last?'desde tu última descarga':'desde el inicio de la temporada'}. Lo habitual es descargar cada 5-8 semanas de trabajo duro.`})}
+ const last=dls[dls.length-1];const ld=last?addD(last,DLD):'';const st=rb&&rb>=ld?rb:ld||cfg.start||(ss[0]&&ss[0].date);
+ if(st&&st<=ref){const w=Math.floor((pd(ref)-pd(st))/864e5/7+.01);out.push({k:'wk',t:'Semanas seguidas sin descarga',w:.2,sev:clamp((w-4)/4),msg:`${w} ${w===1?'semana':'semanas'} ${rb&&rb>=ld?'desde que volviste de la pausa':last?'desde tu última descarga':'desde el inicio de la temporada'}. Lo habitual es descargar cada 5-8 semanas de trabajo duro.`})}
  const av=out.filter(x=>x.sev!=null&&x.w),tw=av.reduce((a,x)=>a+x.w,0);const score=tw?Math.round(av.reduce((a,x)=>a+x.w*x.sev,0)/tw*100):null;
  const enough=av.some(x=>x.k==='perf'||x.k==='rec');const g=k=>(out.find(x=>x.k===k)||{}).sev||0;
- const lv=!enough||score==null?null:(score>=60||(g('perf')>=.6&&g('rec')>=.5))?'r':score>=35?'y':'g';
- return{score,lv,sig:out,enough,dl:dls.find(a=>ref>=a&&ref<addD(a,DLD)),last,dls:(cfg.deloads||[]).slice().sort()};
+ const lv=ps||!enough||score==null?null:(score>=60||(g('perf')>=.6&&g('rec')>=.5))?'r':score>=35?'y':'g';
+ return{score,lv,ps,sig:out,enough,dl:dls.find(a=>ref>=a&&ref<addD(a,DLD)),last,dls:(cfg.deloads||[]).slice().sort()};
 }
-function fatHead(F){if(F.dl)return `<div class="fhd" style="color:${LVC.b}"><b>Semana de descarga</b><span>Hasta el ${fmtD(addD(F.dl,DLD-1))}</span></div>`;
+function fatHead(F){if(F.ps)return `<div class="fhd" style="color:var(--mut)"><b>Plan en pausa</b><span>El indicador vuelve a contar cuando retomes los entrenos.</span></div>`;
+ if(F.dl)return `<div class="fhd" style="color:${LVC.b}"><b>Semana de descarga</b><span>Hasta el ${fmtD(addD(F.dl,DLD-1))}</span></div>`;
  if(!F.lv)return `<div class="fhd" style="color:var(--mut)"><b>Aún faltan datos</b><span>Necesito unas 3 semanas de entrenos con sus sensaciones para darte un aviso fiable.</span></div>`;
  return `<div class="fhd" style="color:${LVC[F.lv]}"><b>${FLV[F.lv][0]} · ${F.score}/100</b><span>${FLV[F.lv][1]}</span></div><div class="fmeter" aria-hidden="true"><i style="left:${F.score}%"></i></div>`}
 function renderFat(){const el=$('#fat');if(!el||!S.cfg)return;const F=fatigueOf(S);const dls=F.dls.slice().reverse();
  el.innerHTML=`<div class="exh"><h2>Fatiga y descarga</h2>${F.lv&&!F.dl?`<span class="fdot" style="background:${LVC[F.lv]}"></span>`:''}</div>
  ${fatHead(F)}
- ${F.dl?'<p class="sub">Esta semana: la mitad de series, mismos ejercicios y 3-4 RIR en todas. Estas sesiones no cuentan para el indicador.</p>':''}
- <div class="fsigs">${F.sig.map(s=>`<div class="fsig"><span class="fdot" style="background:${LVC[sevL(s.sev)]}"></span><div><b>${s.t}</b><small>${s.msg}</small></div></div>`).join('')}</div>
+ ${F.dl&&!F.ps?'<p class="sub">Esta semana: la mitad de series, mismos ejercicios y 3-4 RIR en todas. Estas sesiones no cuentan para el indicador.</p>':''}
+ <div class="fsigs">${(F.ps?[]:F.sig).map(s=>`<div class="fsig"><span class="fdot" style="background:${LVC[sevL(s.sev)]}"></span><div><b>${s.t}</b><small>${s.msg}</small></div></div>`).join('')}</div>
  <h3 style="margin:16px 0 6px">Descargas</h3>
  <div class="row"><label class="f">Desde<input type="date" id="dl-date" value="${today()}"></label><button class="btn s" id="dl-start">Marcar semana de descarga</button></div>
  ${dls.length?`<div class="chips" style="margin-top:8px">${dls.map(d=>`<span class="chip" aria-pressed="false">Semana ${weekOf(d)} · ${fmtD(d)} <button class="fx" data-dldel="${esc(d)}" aria-label="Quitar">✕</button></span>`).join('')}</div>`:'<p class="sub" style="margin-top:6px">Todavía no has hecho ninguna descarga.</p>'}
@@ -859,27 +881,27 @@ async function renderTeam(){const el=$('#fat-team');if(!el)return;if(!profile||p
  if(!TEAM)el.innerHTML='<div class="card"><h2>Fatiga de tus atletas</h2><p class="sub">Cargando…</p></div>';
  await loadTeam();if(!TEAM){el.innerHTML='';return}
  const rows=athletes.map(a=>{const X=a.id===uid?S:TEAM.by[a.id]||{};const F=fatigueOf({sessions:X.sessions,days:X.days,cfg:X.cfg||(a.id===uid?S.cfg:{})});const top=F.sig.filter(s=>s.sev!=null).sort((x,y)=>y.sev-x.sev)[0];return{a,F,top}}).sort((x,y)=>(y.F.dl?-1:y.F.score??-2)-(x.F.dl?-1:x.F.score??-2));
- el.innerHTML=`<div class="card"><h2>Fatiga de tus atletas</h2><p class="sub">Ordenados de más a menos cansados. Toca uno para ver el detalle.</p><div class="fsigs">${rows.map(({a,F,top})=>{const c=F.dl?LVC.b:F.lv?LVC[F.lv]:'var(--mut)';const lab=F.dl?'En descarga':F.lv?FLV[F.lv][0]+' · '+F.score:'Faltan datos';
+ el.innerHTML=`<div class="card"><h2>Fatiga de tus atletas</h2><p class="sub">Ordenados de más a menos cansados. Toca uno para ver el detalle.</p><div class="fsigs">${rows.map(({a,F,top})=>{const c=F.ps?'var(--mut)':F.dl?LVC.b:F.lv?LVC[F.lv]:'var(--mut)';const lab=F.ps?'Plan en pausa':F.dl?'En descarga':F.lv?FLV[F.lv][0]+' · '+F.score:'Faltan datos';
   return `<button class="fsig fwho" data-fwho="${esc(a.id)}"${a.id===uid?' aria-current="true"':''}><span class="fdot" style="background:${c}"></span><div><b>${esc(a.id===me.id?(a.name||'Yo')+' (yo)':(a.name||a.email||'Atleta'))}</b><small><span style="color:${c};font-weight:700">${lab}</span>${top&&F.lv&&!F.dl?' · '+top.t:''}</small></div></button>`}).join('')}</div></div>`}
 
 /* ---------- revisión semanal: día (cualquier día de la semana), aviso y lista del coach ---------- */
 const CHKD={1:'lunes',2:'martes',3:'miércoles',4:'jueves',5:'viernes',6:'sábado',0:'domingo'};const CHKO=[1,2,3,4,5,6,0];
 const chkDay=c=>c&&CHKD[c.checkDay]?c.checkDay:6;
 function chkInfo(cfg,photos,t=today()){if(!cfg||!cfg.start)return null;
- const wk=Math.floor((pd(t)-pd(cfg.start))/6048e5)+1;if(wk<1)return null;
+ const wk=calWk(t,cfg);if(wk<1)return null;const ps=!!pauseOn(t,cfg);// en pausa se puede hacer, pero no se reclama
  const ws=addD(cfg.start,(wk-1)*7),day=chkDay(cfg);let cd=ws;for(let i=0;i<7;i++){const d=addD(ws,i);if(pd(d).getDay()===day){cd=d;break}}
  const d=(photos||{})['w'+wk]||{};const nph=Object.values(d.ph||{}).filter(Boolean).length;const nm=Object.values(d.m||{}).filter(v=>v!=null&&v!=='').length;const kg=d.kg!=null&&d.kg!=='';
- const done=nph>0||kg||nm>0;return{wk,cd,day,done,nph,nm,kg,due:!done&&t>=cd,late:!done&&t>cd}}
+ const done=nph>0||kg||nm>0;const off=ps||!!pauseOn(cd,cfg);return{wk,cd,day,done,nph,nm,kg,ps,due:!off&&!done&&t>=cd,late:!off&&!done&&t>cd}}
 const chkFmt=d=>CHKD[pd(d).getDay()]+' '+fmtD(d);
 function chkPill(){const cp=$('#chkpill');if(!cp)return;const ci=!me||uid===me.id?chkInfo(S.cfg,S.photos):null;cp.hidden=!(ci&&ci.due);
  if(!cp.hidden)cp.innerHTML=`<span aria-hidden="true">📸</span>${ci.late?'Tienes pendiente la revisión semanal (era el '+CHKD[ci.day]+')':'Hoy toca tu revisión semanal: fotos, peso y medidas'}<u>Hacerla</u>`}
 function chkAlert(){if(ink.open||me&&uid!==me.id)return;const ci=chkInfo(S.cfg,S.photos);if(!ci||!ci.due)return;const dlg=$('#dlg');if(dlg&&dlg.style.display==='flex')return;
  const k=LS+'_chkal';if(localStorage.getItem(k)===today())return;localStorage.setItem(k,today());
- ask(ci.late?`📸 Te falta la revisión de la semana ${ci.wk}\n\nEra el ${chkFmt(ci.cd)}. Haz tus 6 fotos, apunta el peso y las medidas para que tu coach pueda preparar el plan.`:`📸 Hoy toca tu revisión semanal\n\nHaz tus 6 fotos, apunta el peso de control y las medidas. Así tu coach te deja el plan listo.`,()=>show('fotos'),'Hacerla ahora','Luego','btn')}
+ ask(ci.late?`📸 Te falta la revisión de la semana ${planWk(ci.wk)}\n\nEra el ${chkFmt(ci.cd)}. Haz tus 6 fotos, apunta el peso y las medidas para que tu coach pueda preparar el plan.`:`📸 Hoy toca tu revisión semanal\n\nHaz tus 6 fotos, apunta el peso de control y las medidas. Así tu coach te deja el plan listo.`,()=>show('fotos'),'Hacerla ahora','Luego','btn')}
 function renderChkDay(){const el=$('#chk-day');if(!el)return;if(!S.cfg){el.innerHTML='';return}
  const day=chkDay(S.cfg),ci=chkInfo(S.cfg,S.photos),isC=profile&&profile.role==='coach',own=!me||uid===me.id;
- const st=ci?ci.done?'✓ Hecha esta semana.':ci.late?'Pendiente desde el '+chkFmt(ci.cd)+'.':ci.due?'Toca hoy.':'Esta semana toca el '+chkFmt(ci.cd)+'.':'';
- el.innerHTML=`<div class="chkday">${isC?`<label class="f" style="margin:0">Día de revisión<select id="chk-sel">${CHKO.map(d=>`<option value="${d}"${d===day?' selected':''}>${CHKD[d][0].toUpperCase()+CHKD[d].slice(1)}</option>`).join('')}</select></label>`:`<span>Tu día de revisión: <b>el ${CHKD[day]}</b>.</span>`}<span>${esc(st)}${own&&ci&&!ci.done?' Te lo recordaré al abrir la app.':''}</span></div>`}
+ const st=ci?ci.done?'✓ Hecha esta semana.':ci.ps?'Plan en pausa: puedes hacerla si quieres, no es obligatoria.':ci.late?'Pendiente desde el '+chkFmt(ci.cd)+'.':ci.due?'Toca hoy.':'Esta semana toca el '+chkFmt(ci.cd)+'.':'';
+ el.innerHTML=`<div class="chkday">${isC?`<label class="f" style="margin:0">Día de revisión<select id="chk-sel">${CHKO.map(d=>`<option value="${d}"${d===day?' selected':''}>${CHKD[d][0].toUpperCase()+CHKD[d].slice(1)}</option>`).join('')}</select></label>`:`<span>Tu día de revisión: <b>el ${CHKD[day]}</b>.</span>`}<span>${esc(st)}${own&&ci&&!ci.done&&!ci.ps?' Te lo recordaré al abrir la app.':''}</span></div>`}
 async function setChkDay(u,v){v=+v;if(!CHKD[v])return;
  if(u===uid){const c=clone(S.cfg);c.checkDay=v;await saveCfg(c)}
  else{const{data,error}=await sb.from('docs').select('data').eq('user_id',u).eq('col','config').eq('id','main').maybeSingle();if(error||!data||!data.data){toast('Este atleta todavía no tiene plan');renderChkTeam();return}
@@ -893,12 +915,12 @@ async function renderChkTeam(){const el=$('#chk-team');if(!el)return;if(!profile
  const pend=rows.filter(r=>r.ci&&r.ci.due).length;
  el.innerHTML=`<div class="card"><h2>Revisión semanal de tus atletas</h2><p class="sub">${pend?`${pend} ${pend>1?'atletas tienen':'atleta tiene'} la revisión pendiente.`:'Nadie tiene la revisión pendiente ahora mismo.'} Toca un nombre para ver sus fotos. Cambia su día con el selector.</p><div class="fsigs">${rows.map(({a,ci,cfg})=>{
   const c=!ci?'var(--mut)':ci.done?'var(--up)':ci.late?LVC.r:ci.due?LVC.y:'var(--mut)';
-  const lab=!ci?'Sin plan todavía':ci.done?'✓ Hecha'+(ci.nph?' · '+ci.nph+'/6 fotos':'')+(ci.kg?' · peso':'')+(ci.nm?' · '+ci.nm+' medidas':''):ci.late?'Pendiente desde el '+chkFmt(ci.cd):ci.due?'Le toca hoy':'Le toca el '+chkFmt(ci.cd);
+  const lab=!ci?'Sin plan todavía':ci.done?'✓ Hecha'+(ci.nph?' · '+ci.nph+'/6 fotos':'')+(ci.kg?' · peso':'')+(ci.nm?' · '+ci.nm+' medidas':''):ci.ps?'Plan en pausa':ci.late?'Pendiente desde el '+chkFmt(ci.cd):ci.due?'Le toca hoy':'Le toca el '+chkFmt(ci.cd);
   const day=chkDay(cfg);
   return `<div class="chkrow"><button class="fsig fwho" data-chkwho="${esc(a.id)}"${a.id===uid?' aria-current="true"':''}><span class="fdot" style="background:${c}"></span><div><b>${esc(a.id===me.id?(a.name||'Yo')+' (yo)':(a.name||a.email||'Atleta'))}</b><small><span style="color:${c};font-weight:700">${esc(lab)}</span></small></div></button>${cfg?`<select data-chkday="${esc(a.id)}" aria-label="Día de revisión">${CHKO.map(d=>`<option value="${d}"${d===day?' selected':''}>${CHKD[d][0].toUpperCase()+CHKD[d].slice(1,3)}</option>`).join('')}</select>`:''}</div>`}).join('')}</div></div>`}
 /* datos del Apple Watch con un Atajo de iPhone: ?reloj=1&sueno=7.2&hrv=55&fcr=52&pasos=9000&pasosayer=12000&pasosmovil=11000 (se guarda el mayor) */
 /* aviso al abrir la app cuando aparecen señales de fatiga */
-function fatAlert(){if(ink.open||!me||uid!==me.id||!S.cfg)return;const F=fatigueOf(S);if(F.dl||!F.lv)return;
+function fatAlert(){if(ink.open||!me||uid!==me.id||!S.cfg)return;const F=fatigueOf(S);if(F.ps||F.dl||!F.lv)return;
  const k=LS+'_fatal',prev=JSON.parse(localStorage.getItem(k)||'{}'),t=today(),rank={g:0,y:1,r:2};
  const due=F.lv==='r'?prev.d!==t||prev.lv!=='r':F.lv==='y'?(rank[prev.lv]||0)<1||!prev.d||prev.d<=addD(t,-3):false;
  localStorage.setItem(k,JSON.stringify(F.lv==='g'?{lv:'g',d:t}:due?{lv:F.lv,d:t}:prev));if(!due)return;
@@ -970,6 +992,30 @@ function importText(txt){let j;try{j=JSON.parse(txt)}catch(e){toast('El texto no
   if(j.cfg&&Array.isArray(j.cfg.blocks)&&j.cfg.blocks.length)await saveCfg(j.cfg);
   toast('Copia importada');refresh()},'Importar')}
 
+/* ---------- pausar el plan ---------- */
+let psE=null;/* id de la pausa que se está cambiando */
+function pauseBackWk(p,c=S.cfg){if(p.back)return weekOf(p.back,c);const w=calWk(p.from,c);return planWk(wkPaused(w,c)?w:w+1,c)}
+const psNow=()=>pausesOf(S.cfg).find(p=>!p.back||p.back>today());
+function psPill(){const el=$('#pspill');if(!el)return;const p=S.cfg&&psNow();el.hidden=!p||p.from>addD(today(),7);if(el.hidden)return;
+ el.innerHTML=`<span aria-hidden="true">⏸️</span>${p.from<=today()?'Plan en pausa'+(p.back?' hasta el '+fmtD(p.back):''):'El plan se pausa el '+fmtD(p.from)}<u>Ver</u>`}
+$('#pspill').addEventListener('click',()=>{show('plan');scrollTo({top:0,behavior:'smooth'})});
+function psDraw(){const el=$('#pausebox');if(!el||!S.cfg)return;const L=pausesOf(S.cfg),now=psNow(),co=!sb||isCoach(),t=today();if(!co&&!now){el.innerHTML='';return}
+ const E=L.find(p=>p.id===psE)||null;if(!E)psE=null;const pe=planStart(S.cfg.total+1),dn=d=>pd(d).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
+ const row=p=>{const act=p===now;return `<div class="note" style="margin-top:12px"><b>${act?(p.from<=t?'Plan en pausa':'Pausa programada'):'Pausa terminada'}</b><br>Desde el ${dn(p.from)}${p.back?`. ${act?'Vuelves':'Volviste'} el ${dn(p.back)}`:', sin fecha de vuelta'}.${act?`<br>Al volver sigues por la <b>semana ${pauseBackWk(p)}</b>. ${pe?`La preparación empieza el <b>${dn(pe)}</b>.`:'La fecha de la preparación se calcula sola cuando pongas el día de vuelta.'}`:''}${co?`<div class="row" style="margin-top:8px">${act&&p.from<t?`<button class="btn" data-ps="end" data-id="${esc(p.id)}">Vuelvo hoy</button>`:''}<button class="btn s" data-ps="ed" data-id="${esc(p.id)}">Cambiar fechas</button><button class="btn d" data-ps="del" data-id="${esc(p.id)}">Quitar</button></div>`:''}</div>`};
+ el.innerHTML=`<div class="card"><h2>Pausar el plan</h2><p class="sub">Para vacaciones o un parón. Esos días no cuentan como entrenos fallados y al volver el plan sigue por donde iba. La dieta, el peso y el resto de registros siguen funcionando.</p>
+ ${co&&(E||!now)?`<div class="row"><label class="f">Primer día sin entrenar<input type="date" id="ps-from" value="${E?E.from:t}"></label><label class="f">Día que vuelves (si no lo sabes, vacío)<input type="date" id="ps-back" value="${E?E.back||'':''}"></label></div><div class="row" style="margin-top:8px"><button class="btn" data-ps="ok">${E?'Guardar fechas':'Pausar el plan'}</button>${E?'<button class="btn s" data-ps="no">Cancelar</button>':''}</div>`:''}
+ ${L.filter(p=>p!==E).reverse().map(row).join('')}</div>`}
+async function psSave(f,msg){const c=clone(S.cfg);c.pauses=f(c.pauses||[]);await saveCfg(c);if(ed)ed.pauses=clone(c.pauses);TEAM=null;psE=null;dayDraft=dayDraft&&dayDraft._t?dayDraft:null;toast(msg);refresh()}
+$('#pausebox').addEventListener('click',ev=>{const b=ev.target.closest('[data-ps]');if(!b)return;const k=b.dataset.ps,id=b.dataset.id,t=today();
+ if(k==='ed'){psE=id;psDraw()}else if(k==='no'){psE=null;psDraw()}
+ else if(k==='end')ask('¿Retomar el plan hoy?',()=>psSave(l=>l.map(p=>p.id===id?{...p,back:t}:p),'Plan en marcha'),'Vuelvo hoy','Cancelar','btn');
+ else if(k==='del')ask('¿Quitar esta pausa? Esos días volverán a contar como días del plan.',()=>psSave(l=>l.filter(p=>p.id!==id),'Pausa quitada'),'Quitar');
+ else{const from=$('#ps-from').value,back=$('#ps-back').value,e=psE;if(!from){toast('Pon el primer día sin entrenar');return}
+  if(from<S.cfg.start){toast('La pausa no puede empezar antes que la temporada');return}
+  if(back&&back<=from){toast('El día de vuelta tiene que ser posterior');return}
+  if(pausesOf(S.cfg).some(p=>p.id!==e&&(!p.back||from<p.back)&&(!back||p.from<back))){toast('Ya hay otra pausa en esos días');return}
+  psSave(l=>e?l.map(p=>p.id===e?{...p,from,back}:p):[...l,{id:newId('ps'),from,back}],e?'Fechas guardadas':from>t?'Pausa programada':'Plan en pausa')}});
+
 /* ---------- plan (editor) ---------- */
 let ed=null,edB=0,dirty=false;
 function startEdit(){ed=clone(S.cfg);dirty=false;const cb=blockRanges().findIndex(r=>{const w=weekOf(today());return w>=r.from&&w<=r.to});edB=cb<0?ed.blocks.length-1:cb}
@@ -989,7 +1035,7 @@ const TPL={
   {id:'fbA',n:'Full body A',ex:[X('fa_sent','Sentadilla','Cuádriceps',3,6,8),X('fa_banca','Press banca','Pecho',3,6,8),X('fa_remo','Remo con barra','Espalda',3,8,10),X('fa_elev','Elevaciones laterales','Hombro',2,12,15),X('fa_curl','Curl con barra','Bíceps',2,10,12)]},
   {id:'fbB',n:'Full body B',ex:[X('fb_rdl','Peso muerto rumano','Femoral',3,8,10),X('fb_pmil','Press militar','Hombro',3,8,10),X('fb_dom','Dominadas','Espalda',3,6,10),X('fb_zanc','Zancadas','Cuádriceps',2,10,12),X('fb_tri','Extensión de tríceps en polea','Tríceps',2,10,12)]},
   {id:'fbC',n:'Full body C',ex:[X('fc_prensa','Prensa','Cuádriceps',3,10,12),X('fc_pinc','Press inclinado mancuernas','Pecho',3,8,10),X('fc_jalon','Jalón al pecho','Espalda',3,10,12),X('fc_hip','Hip thrust','Glúteo',3,8,10),X('fc_abd','Crunch abdominal','Abdomen',3,12,15)]}]}};
-function renderPlan(){
+function renderPlan(){psDraw();
  if(!ed)startEdit();
  $('#p-start').value=ed.start;$('#p-total').value=ed.total;
  let w=1;$('#p-blocks').innerHTML=ed.blocks.map((b,i)=>{const t=`<button class="chip" data-b="${i}" aria-pressed="${i===edB}">${esc(b.n)}<small>sem. ${w}-${w+b.w-1}</small></button>`;w+=b.w;return t}).join('');
@@ -1166,7 +1212,7 @@ function swapCard(type){const meals=nutri(dayDraft&&dayDraft.date).meals[type]||
 let dd={date:today()};let dayDraft=null;let calcTxt='';
 function calcOut(){const ls=calcTxt.split('\n').map(x=>x.trim()).filter(Boolean);if(!ls.length)return '';const m=macros(ls);return macChips(m)+(m.miss.length?`<div class="mwarn">No reconozco: ${esc(m.miss.join(', '))}. Añádelos en Plan → Alimentos.</div>`:'')}
 const sessOn=date=>sessList().filter(s=>s.date===date);
-function suggestType(date){const ss=sessOn(date);if(!ss.length)return date<=today()&&date<today()?'rest':(nutri(date).map[nextDayFor(date)]||'rest');return nutri(date).map[ss[0].day]||'high'}
+function suggestType(date){const ss=sessOn(date);if(!ss.length)return pauseOn(date)?'rest':date<=today()&&date<today()?'rest':(nutri(date).map[nextDayFor(date)]||'rest');return nutri(date).map[ss[0].day]||'high'}
 const nextDayFor=date=>daySeq(blockFor(date),sessList().filter(s=>s.date<date)).next;
 function protFor(date,type){const dow=DOW[pd(date).getDay()];const ss=sessOn(date);const arms=ss.some(s=>Object.keys(s.ex||{}).some(id=>['Bíceps','Tríceps'].includes(s.ex[id].m)));const train=type!=='rest';
  return prot().items.filter(([n,d,w])=>{w=(w||'todos').toLowerCase().replace(/é/g,'e');if(w==='todos')return true;if(w==='entreno')return train;if(w==='brazos')return arms||(train&&!ss.length);if(TYPES[w])return w===type;return w.split(/[ ,]+/).includes(dow)})}
@@ -1313,12 +1359,12 @@ async function labPdf(f){
 /* estadísticas de dieta y salud */
 function renderHealth(){
  const days=Object.values(S.days).sort((a,b)=>a.date<b.date?-1:1);
- const wk={};for(const d of days){const w=weekOf(d.date);const o=wk[w]||(wk[w]={m:[0,0],s:[0,0],p:[0,0],st:[],ay:[]});for(const[k,kk]of[['meal','m'],['sup','s'],['prot','p']]){const t=d.tot&&d.tot[k];if(t){o[kk][0]+=t[0];o[kk][1]+=t[1]}}if(num(d.steps)!=null)o.st.push(num(d.steps));if(num(d.g&&d.g.ay)!=null)o.ay.push(num(d.g.ay))}
+ const wk={};for(const d of days){const w=calWk(d.date);const o=wk[w]||(wk[w]={m:[0,0],s:[0,0],p:[0,0],st:[],ay:[]});for(const[k,kk]of[['meal','m'],['sup','s'],['prot','p']]){const t=d.tot&&d.tot[k];if(t){o[kk][0]+=t[0];o[kk][1]+=t[1]}}if(num(d.steps)!=null)o.st.push(num(d.steps));if(num(d.g&&d.g.ay)!=null)o.ay.push(num(d.g.ay))}
  const ws=weeksSeason();const pc=a=>a[1]?Math.round(a[0]/a[1]*100):null;
  const bar=(l,v,c)=>`<div class="b"><span>${l}</span><span class="t"><i style="left:0;width:${v??0}%;background:${c}"></i></span><span class="v">${v==null?'—':v+'%'}</span></div>`;
  const last=wk[ws[ws.length-1]]||{m:[0,0],s:[0,0],p:[0,0]};$('#h-dv').innerHTML=dietHist();
  $('#h-adh').innerHTML=bar('Comidas',pc(last.m),'var(--ink)')+bar('Suplementos',pc(last.s),'var(--sky)')+(showT?bar('Terapia',pc(last.p),'var(--or)'):'')+
-  '<p class="sub" style="margin-top:12px">Comidas cumplidas por semana</p>'+ws.map(w=>bar('Semana '+w,wk[w]?pc(wk[w].m):null,(wk[w]&&pc(wk[w].m)>=90)?'var(--up)':'var(--or)')).join('');
+  '<p class="sub" style="margin-top:12px">Comidas cumplidas por semana</p>'+ws.map(w=>bar(wkT(w),wk[w]?pc(wk[w].m):null,(wk[w]&&pc(wk[w].m)>=90)?'var(--up)':'var(--or)')).join('');
  lineChart($('#ch-steps'),days.filter(d=>num(d.steps)!=null).map(d=>({x:pd(d.date).getTime(),y:num(d.steps),l:fmtD(d.date)+': '+f0(num(d.steps))+' pasos'})),{color:'var(--skyd)',fmt:v=>f1(v/1000)+'k'});
  lineChart($('#ch-glu'),days.filter(d=>num(d.g&&d.g.ay)!=null).map(d=>({x:pd(d.date).getTime(),y:num(d.g.ay),l:fmtD(d.date)+': '+num(d.g.ay)+' mg/dL'})),{unit:'',fmt:f0});
  lineChart($('#ch-ta'),days.filter(d=>num(d.ta&&d.ta.s)!=null).map(d=>({x:pd(d.date).getTime(),y:num(d.ta.s),l:fmtD(d.date)+': '+num(d.ta.s)+'/'+(num(d.ta.d)??'—')})),{fmt:f0,color:'var(--down)'});
@@ -1553,7 +1599,7 @@ function renderPeImp(){const el=$('#pimp');if(!el)return;if(!peImp){el.innerHTML
  const from=ed.blocks.slice(0,edB).reduce((a,x)=>a+x.w,0)+(+peImp.cw||cb.w)+1;
  el.innerHTML=`<div class="card" style="margin:12px 0;border-color:var(--ord)"><h2>Cambios del PDF de entreno</h2>${peImp.ocr?'<p class="note" style="margin:6px 0">Este PDF no tenía el texto legible y lo he leído como imagen. Repasa los nombres, series y repeticiones antes de crear el plan; luego puedes corregir cualquier cosa en Plan.</p>':''}<p class="sub">${esc(peImp.file)}. Comparado con ${esc(cb.n)}. Los ejercicios que ya tenías mantienen su historial y progreso.</p>${sec}${gone.length?`<div style="margin-top:10px">${gone.map(x=>ln('-','Día quitado: '+esc(x.n))).join('')}</div>`:''}
  ${peImp.empty?`<p class="sub" style="margin-top:12px">${esc(cb.n)} está en blanco, así que lo relleno con este PDF y empieza a contar ya. Puedes cambiar sus semanas aquí arriba.</p><div class="row"><button class="btn" id="pe-ok">Usar este plan</button><button class="btn s" id="pe-no">Cancelar</button></div></div>`:`<div class="row" style="margin-top:12px"><label class="f">Nombre del bloque nuevo<input id="pe-n" value="${esc(peImp.n)}"></label><label class="f">Semanas<input id="pe-w" type="number" inputmode="numeric" min="1" value="${esc(peImp.w)}" style="width:6em"></label><label class="f">Semanas de ${esc(cb.n)}<input id="pe-cw" type="number" inputmode="numeric" min="1" value="${esc(peImp.cw)}" style="width:6em"></label></div>
- <p class="sub" id="pe-from">El bloque nuevo empezará la semana ${from} (${fmtD(wkStart(from))}). Para que empiece antes, baja las semanas de ${esc(cb.n)}.</p>
+ <p class="sub" id="pe-from">El bloque nuevo empezará la semana ${from}${planStart(from)?` (${fmtD(planStart(from))})`:''}. Para que empiece antes, baja las semanas de ${esc(cb.n)}.</p>
  <div class="row"><button class="btn" id="pe-ok">Crear bloque</button><button class="btn s" id="pe-no">Cancelar</button></div></div>`}`}
 async function importTrainPdf(f){peImp={err:'Leyendo el PDF…'};renderPeImp();
  try{const its=await pdfItems(f);let days=pdfTraining(its);if(!days.length)days=pdfTrainingTxt(its);if(!days.length)days=pdfTrainingCaps(pdfLinesOf(its));let ocr=false;
@@ -1565,7 +1611,7 @@ async function importTrainPdf(f){peImp={err:'Leyendo el PDF…'};renderPeImp();
   peImp={file:f.name,days:nb,n:empty?cb.n:'Bloque '+(ed.blocks.length+1),cw,w:Math.max(1,Math.min(12,left||4)),empty,ocr};renderPeImp();$('#pimp').scrollIntoView({behavior:'smooth',block:'start'})}
  catch(e){console.error(e);peImp={err:'No he podido leer el PDF: '+String(e&&e.message||e).slice(0,120)};renderPeImp()}}
 $('#v-plan').addEventListener('change',ev=>{if(ev.target.id==='pe-pdf'){const f=ev.target.files&&ev.target.files[0];ev.target.value='';if(f)importTrainPdf(f)}});
-$('#v-plan').addEventListener('input',ev=>{if(peImp&&!peImp.err&&['pe-n','pe-w','pe-cw'].includes(ev.target.id)){peImp[ev.target.id.slice(3)]=ev.target.value;const cb=ed.blocks[edB];const from=ed.blocks.slice(0,edB).reduce((a,x)=>a+x.w,0)+(+peImp.cw||cb.w)+1;const p=$('#pe-from');if(p)p.textContent=`El bloque nuevo empezará la semana ${from} (${fmtD(wkStart(from))}). Para que empiece antes, baja las semanas de ${cb.n}.`}});
+$('#v-plan').addEventListener('input',ev=>{if(peImp&&!peImp.err&&['pe-n','pe-w','pe-cw'].includes(ev.target.id)){peImp[ev.target.id.slice(3)]=ev.target.value;const cb=ed.blocks[edB];const from=ed.blocks.slice(0,edB).reduce((a,x)=>a+x.w,0)+(+peImp.cw||cb.w)+1;const p=$('#pe-from');if(p)p.textContent=`El bloque nuevo empezará la semana ${from}${planStart(from)?` (${fmtD(planStart(from))})`:''}. Para que empiece antes, baja las semanas de ${cb.n}.`}});
 $('#v-plan').addEventListener('click',async ev=>{if(ev.target.id==='pe-no'){peImp=null;renderPeImp();return}
  if(ev.target.id==='pe-ok'&&peImp&&peImp.days&&peImp.empty){ed.blocks[edB].days=peImp.days;peImp=null;await savePlan();toast('Plan creado con el PDF');return}
  if(ev.target.id==='pe-ok'&&peImp&&peImp.days){const cb=ed.blocks[edB];cb.w=Math.max(1,parseInt(peImp.cw)||cb.w);const b={id:newId('b'),n:String(peImp.n||'').trim()||'Bloque '+(ed.blocks.length+1),w:Math.max(1,parseInt(peImp.w)||4),days:peImp.days};
@@ -1639,16 +1685,17 @@ function renderHeader(){draftPill();
  const pos=Math.min(100,Math.max(0,(cw-.5)/tw*100));
  $('#season').innerHTML=seg+(cw>=1&&cw<=tw?`<b style="left:${pos}%"></b>`:'');
  const b=blockFor(today());const r=blockRanges().find(x=>x.b===b);
- $('#slab').innerHTML=`<span><b>${cw<1?'La temporada empieza el '+fmtD(S.cfg.start):cw>tw?'Off-season terminada: ¡a preparar la competición!':'Semana '+cw+' de '+tw}</b>${cw>=1&&cw<=tw?` · ${esc(b.n)} (sem. ${r.from}-${r.to})`:''}</span><span>Preparación tras la semana ${tw} · ${fmtD(addD(S.cfg.start,tw*7))}</span>`;
+ const ps=pauseOn(today()),pe=planStart(tw+1);
+ $('#slab').innerHTML=`<span><b>${ps?'Plan en pausa'+(ps.back?' hasta el '+fmtD(ps.back):''):cw<1?'La temporada empieza el '+fmtD(S.cfg.start):cw>tw?'Off-season terminada: ¡a preparar la competición!':'Semana '+cw+' de '+tw}</b>${ps?` · vuelves a la semana ${pauseBackWk(ps)}`:cw>=1&&cw<=tw?` · ${esc(b.n)} (sem. ${r.from}-${r.to})`:''}</span><span>${pe?`Preparación tras la semana ${tw} · ${fmtD(pe)}`:'Preparación: la fecha se ajusta cuando vuelvas'}</span>`;
  const wk=wkS(today());const thisWk=l.filter(s=>wkS(s.date)===wk).length;const pw=b.days.length;
- const w4=[0,1,2,3].map(i=>addD(wk,-7*i));const c4=l.filter(s=>w4.includes(wkS(s.date))).length;const weeksDone=Math.max(1,Math.min(4,cw));
+ const wa=[];for(let w=calWk(today());w>=1&&wa.length<4;w--)if(!wkPaused(w))wa.push(w);const w4=wa.length?wa.map(w=>wkStart(w)):[wk];const pl4=Math.max(1,wa.reduce((a,w)=>a+wkPlan(w,pw),0)||pw);const c4=l.filter(s=>w4.includes(wkS(s.date))).length;
  let up=0,tot=0;for(const id of loggedIds()){const h=history(id).filter(x=>x.b.e);if(h.length<2)continue;tot++;if(h[h.length-1].b.e>h[h.length-2].b.e)up++}
  const bws=Object.values(S.body).filter(x=>x.kg).sort((a,c)=>a.date<c.date?-1:1);const lb=bws[bws.length-1];
  const old=bws.filter(x=>x.date<=addD(today(),-28)).pop()||bws[0];
- $('#kpis').innerHTML=[[`${thisWk}/${pw}`,'Sesiones esta semana'],[l.length?Math.min(100,Math.round(c4/(pw*weeksDone)*100))+'%':'—','Adherencia últimas semanas'],[tot?`${up}/${tot}`:'—','Ejercicios que mejoraron la última vez'],[lb?f1(lb.kg)+' kg':'—','Peso corporal',lb&&old&&old!==lb?`${lb.kg-old.kg>0?'+':''}${f1(lb.kg-old.kg)} kg`:'']]
+ $('#kpis').innerHTML=[[ps?'Pausa':`${thisWk}/${wkPlan(calWk(today()),pw)}`,'Sesiones esta semana'],[l.length?Math.min(100,Math.round(c4/pl4*100))+'%':'—','Adherencia últimas semanas'],[tot?`${up}/${tot}`:'—','Ejercicios que mejoraron la última vez'],[lb?f1(lb.kg)+' kg':'—','Peso corporal',lb&&old&&old!==lb?`${lb.kg-old.kg>0?'+':''}${f1(lb.kg-old.kg)} kg`:'']]
   .map(k=>`<div class="kpi"><b>${k[0]}</b><span>${k[1]}</span>${k[2]?` <i>${k[2]}</i>`:''}</div>`).join('');
- {const F=fatigueOf(S),fp=$('#fatpill');fp.hidden=!(F.lv||F.dl);if(!fp.hidden)fp.innerHTML=`<span class="fdot" style="background:${F.dl?LVC.b:LVC[F.lv]}"></span>${F.dl?'Semana de descarga hasta el '+fmtD(addD(F.dl,DLD-1)):'Fatiga: '+FLV[F.lv][0].toLowerCase()+' · '+F.score+'/100'}<u>Ver por qué</u>`}
- chkPill();inkPill();
+ {const F=fatigueOf(S),fp=$('#fatpill');fp.hidden=!!F.ps||!(F.lv||F.dl);if(!fp.hidden)fp.innerHTML=`<span class="fdot" style="background:${F.dl?LVC.b:LVC[F.lv]}"></span>${F.dl?'Semana de descarga hasta el '+fmtD(addD(F.dl,DLD-1)):'Fatiga: '+FLV[F.lv][0].toLowerCase()+' · '+F.score+'/100'}<u>Ver por qué</u>`}
+ chkPill();inkPill();psPill();
  $('#headline').textContent=tot?`${up} de ${tot} ejercicios subieron su 1RM estimado en su última sesión.`:'Sobrecarga progresiva: cada sesión, más kilos, más reps o mejor técnica.';
 }
 
@@ -1659,7 +1706,7 @@ function show(t){if(tab==='plan'&&t!=='plan'&&dirty){ask('Tienes cambios del pla
  try{window.history.replaceState(null,'','#'+t)}catch(e){}PG.ed=null;PG.edT=false;renderTab()}
 function renderTab(){if(tab==='hoy')renderHoy();else if(tab==='log')renderLog();else if(tab==='clientes')renderClientes();else if(tab==='day')renderDay();else if(tab==='prog'){renderProg();renderHealth()}else if(tab==='fotos')renderFotos();else if(tab==='weeks')renderWeeks();else if(tab==='hist')renderHist();else if(tab==='pagos'){if(!PG.ed&&!PG.edT)renderPagos()}else renderPlan()}
 document.querySelector('nav').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b)show(b.dataset.t)});
-function refresh(){HC={};EX=exIndex();renderHeader();if(tab==='log')renderLog();else if(tab==='plan'){if(!dirty){ed=null;renderPlan()}}else renderTab()}
+function refresh(){HC={};EX=exIndex();renderHeader();if(tab==='log')renderLog();else if(tab==='plan'){if(!dirty){ed=null;renderPlan()}else psDraw()}else renderTab()}
 const ro=new ResizeObserver(()=>{if(tab==='prog'&&S.cfg){drawEx();renderProg();renderHealth()}});ro.observe($('#v-prog'));
 
 /* ---------- revisión semanal: fotos, peso y medidas ---------- */
@@ -1668,15 +1715,14 @@ const DEF_MEDS=[['cin','Cintura (ombligo)'],['cad','Cadera'],['bci','Bíceps con
 const BKT='progreso';const URLC={};
 let phWk=null,phA=null,phB=null,phPose='fr',phSlot=null,phMed='cin',medEd=false;
 const meds=()=>(S.cfg&&S.cfg.meds)||DEF_MEDS;
-const wkStart=w=>addD(S.cfg.start,(w-1)*7);
-const curWk=()=>Math.max(1,weekOf(today()));
+const curWk=()=>Math.max(1,calWk(today()));
 const phDoc=w=>S.photos['w'+w];
 const phList=()=>Object.values(S.photos).filter(d=>d&&d.wk).sort((a,b)=>a.wk-b.wk);
-const wkLbl=w=>`Semana ${w} · ${fmtD(wkStart(w))}`;
+const wkLbl=w=>`${wkT(w)} · ${fmtD(wkStart(w))}`;
 /* medidas antiguas guardadas por día en "Dieta y salud": se leen como de su semana */
 function oldMed(w,k){const map={cin:'cin',pec:'pec'};if(!map[k])return null;const a=wkStart(w),b=addD(a,6);let v=null;for(const id in S.days){const d=S.days[id];if(d&&d.date>=a&&d.date<=b&&d.med&&num(d.med[map[k]])!=null)v=num(d.med[map[k]])}return v}
 const medV=(w,k)=>{const d=phDoc(w);const v=d&&d.m?num(d.m[k]):null;return v!=null?v:oldMed(w,k)};
-const medWeeks=()=>{const s=new Set(phList().filter(d=>d.m&&Object.values(d.m).some(v=>num(v)!=null)).map(d=>d.wk));for(const id in S.days){const d=S.days[id];if(d&&d.med&&(num(d.med.cin)!=null||num(d.med.pec)!=null)&&d.date>=S.cfg.start)s.add(weekOf(d.date))}return[...s].sort((a,b)=>a-b)};
+const medWeeks=()=>{const s=new Set(phList().filter(d=>d.m&&Object.values(d.m).some(v=>num(v)!=null)).map(d=>d.wk));for(const id in S.days){const d=S.days[id];if(d&&d.med&&(num(d.med.cin)!=null||num(d.med.pec)!=null)&&d.date>=S.cfg.start)s.add(calWk(d.date))}return[...s].sort((a,b)=>a-b)};
 function phBase(w){return clone(phDoc(w)||{wk:w,date:w===curWk()?today():wkStart(w),ph:{},m:{}})}
 async function savePh(w,d,u=uid){if(u===uid){S.photos['w'+w]=d;lsSave();chkPill()}return op({op:'put',u,c:'photos',i:'w'+w,d})}
 async function phUrls(paths){const now=Date.now();const need=[...new Set(paths.filter(p=>p&&!(URLC[p]&&URLC[p].t>now)))];if(!need.length||!sb)return;
@@ -1715,10 +1761,10 @@ function renderMeds(){
  if(medEd){$('#md-form').innerHTML=`<p class="sub">Cambia el nombre, quita o añade medidas. Lo ya apuntado no se borra.</p>${M.map(([k,l],i)=>`<div class="row" style="margin:6px 0"><input data-mdn="${i}" value="${esc(l)}" style="flex:1 1 12em"><button class="ib" data-mdx="${i}" aria-label="Quitar ${esc(l)}">✕</button></div>`).join('')}
   <div class="row" style="margin-top:8px"><button class="btn s" id="md-add">Añadir medida</button><button class="btn s" id="md-def">Volver a las de serie</button><button class="btn" id="md-ok">Listo</button></div>`;}
  else $('#md-form').innerHTML=`<div class="mdg">${M.map(([k,l])=>{const v=d.m&&d.m[k]!=null?d.m[k]:(oldMed(phWk,k)??'');const p=prevW?medV(prevW,k):null;const c=num(v)!=null&&p!=null?num(v)-p:null;
-  return`<label class="f">${esc(l)}<input data-md="${k}" inputmode="decimal" value="${esc(v)}" placeholder="cm"><small class="${c==null?'':c>0?'u':c<0?'d':''}">${p==null?'&nbsp;':c==null?'Anterior: '+f1(p):(c>0?'+':'')+f1(c)+' cm vs sem. '+prevW}</small></label>`}).join('')}</div>`;
+  return`<label class="f">${esc(l)}<input data-md="${k}" inputmode="decimal" value="${esc(v)}" placeholder="cm"><small class="${c==null?'':c>0?'u':c<0?'d':''}">${p==null?'&nbsp;':c==null?'Anterior: '+f1(p):(c>0?'+':'')+f1(c)+' cm vs '+wkT(prevW).toLowerCase()}</small></label>`}).join('')}</div>`;
  const W=medWeeks().slice(-8);const tb=$('#tb-md');
  if(W.length<1){tb.innerHTML='<tr><td class="empty">Cuando apuntes medidas, aquí verás su evolución semana a semana.</td></tr>';}
- else tb.innerHTML=`<thead><tr><th>Medida</th>${W.map(w=>`<th>Sem. ${w}</th>`).join('')}${W.length>1?'<th>Cambio</th>':''}</tr></thead><tbody>${M.map(([k,l])=>{const vs=W.map(w=>medV(w,k));const f=vs.find(v=>v!=null),la=[...vs].reverse().find(v=>v!=null);const c=vs.filter(v=>v!=null).length>1?la-f:null;
+ else tb.innerHTML=`<thead><tr><th>Medida</th>${W.map(w=>`<th>${wkPaused(w)?'Pausa':'Sem. '+planWk(w)}<br>${fmtD(wkStart(w))}</th>`).join('')}${W.length>1?'<th>Cambio</th>':''}</tr></thead><tbody>${M.map(([k,l])=>{const vs=W.map(w=>medV(w,k));const f=vs.find(v=>v!=null),la=[...vs].reverse().find(v=>v!=null);const c=vs.filter(v=>v!=null).length>1?la-f:null;
   return`<tr><td><b>${esc(l)}</b></td>${vs.map(v=>`<td>${v==null?'·':f1(v)}</td>`).join('')}${W.length>1?`<td class="${c>0?'pos':c<0?'neg':''}">${c==null?'':(c>0?'+':'')+f1(c)}</td>`:''}</tr>`}).join('')}</tbody>`;
  if(!M.find(x=>x[0]===phMed))phMed=(M[0]||[])[0];
  $('#md-chips').innerHTML=M.map(([k,l])=>`<button class="chip" data-mdc="${k}" aria-pressed="${k===phMed}">${esc(l)}</button>`).join('');
@@ -1731,19 +1777,19 @@ function renderCmp(){
  const opt=s=>L.map(d=>`<option value="${d.wk}"${d.wk===s?' selected':''}>${esc(wkLbl(d.wk))}</option>`).join('');
  $('#ph-cmpsel').innerHTML=`<label class="f">Antes<select id="ph-a">${opt(phA)}</select></label><label class="f">Después<select id="ph-b">${opt(phB)}</select></label>`;
  const A=phDoc(phA),B=phDoc(phB);const kg=x=>x.kg!=null&&x.kg!==''?f1(num(x.kg))+' kg':'sin peso';const dk=num(B.kg)!=null&&num(A.kg)!=null?num(B.kg)-num(A.kg):null;
- box.innerHTML=`<div class="cmp2 hd"><div><b>Semana ${A.wk}</b><small>${fmtD(A.date||wkStart(A.wk))} · ${kg(A)}</small></div><div><b>Semana ${B.wk}</b><small>${fmtD(B.date||wkStart(B.wk))} · ${kg(B)}${dk!=null?` (${dk>0?'+':''}${f1(dk)} kg)`:''}</small></div></div>`+
-  POSES.filter(([k])=>(A.ph||{})[k]||(B.ph||{})[k]).map(([k,l])=>`<h3 class="ptl">${esc(l)}</h3><div class="cmp2">${[A,B].map(x=>`<div class="phv"${x.ph&&x.ph[k]?` data-lb="${esc(x.ph[k])}" data-cap="${esc(l+' · '+wkLbl(x.wk))}"`:''}>${x.ph&&x.ph[k]?phImg(x.ph[k],l+' semana '+x.wk):'<span class="empty">Sin foto</span>'}</div>`).join('')}</div>`).join('');
+ box.innerHTML=`<div class="cmp2 hd"><div><b>${wkT(A.wk)}</b><small>${fmtD(A.date||wkStart(A.wk))} · ${kg(A)}</small></div><div><b>${wkT(B.wk)}</b><small>${fmtD(B.date||wkStart(B.wk))} · ${kg(B)}${dk!=null?` (${dk>0?'+':''}${f1(dk)} kg)`:''}</small></div></div>`+
+  POSES.filter(([k])=>(A.ph||{})[k]||(B.ph||{})[k]).map(([k,l])=>`<h3 class="ptl">${esc(l)}</h3><div class="cmp2">${[A,B].map(x=>`<div class="phv"${x.ph&&x.ph[k]?` data-lb="${esc(x.ph[k])}" data-cap="${esc(l+' · '+wkLbl(x.wk))}"`:''}>${x.ph&&x.ph[k]?phImg(x.ph[k],l+' '+wkT(x.wk)):'<span class="empty">Sin foto</span>'}</div>`).join('')}</div>`).join('');
  phFill(box)}
 function renderTl(){
  $('#ph-poses').innerHTML=POSES.map(([k,l])=>`<button class="chip" data-pose="${k}" aria-pressed="${k===phPose}">${esc(l)}</button>`).join('');
  const L=phList().filter(d=>d.ph&&d.ph[phPose]);const l=POSES.find(p=>p[0]===phPose)[1];
- $('#ph-tl').innerHTML=L.length?L.map(d=>`<div class="tli"><div class="phv" data-lb="${esc(d.ph[phPose])}" data-cap="${esc(l+' · '+wkLbl(d.wk))}">${phImg(d.ph[phPose],l+' semana '+d.wk)}</div><b>Sem. ${d.wk}</b><small>${fmtD(d.date||wkStart(d.wk))}${num(d.kg)!=null?' · '+f1(num(d.kg))+' kg':''}</small></div>`).join(''):'<p class="empty">Aún no hay fotos de esta pose.</p>';
+ $('#ph-tl').innerHTML=L.length?L.map(d=>`<div class="tli"><div class="phv" data-lb="${esc(d.ph[phPose])}" data-cap="${esc(l+' · '+wkLbl(d.wk))}">${phImg(d.ph[phPose],l+' '+wkT(d.wk))}</div><b>${wkPaused(d.wk)?'Pausa':'Sem. '+planWk(d.wk)}</b><small>${fmtD(d.date||wkStart(d.wk))}${num(d.kg)!=null?' · '+f1(num(d.kg))+' kg':''}</small></div>`).join(''):'<p class="empty">Aún no hay fotos de esta pose.</p>';
  phFill($('#ph-tl'))}
 function renderPhKg(){
  const L=phList().filter(d=>num(d.kg)!=null);
  lineChart($('#ch-phkg'),L.map(d=>({x:pd(d.date||wkStart(d.wk)).getTime(),y:num(d.kg),l:wkLbl(d.wk)+': '+f1(num(d.kg))+' kg'})),{unit:' kg'});
  $('#tb-phkg').innerHTML=L.length?`<thead><tr><th>Semana</th><th>Fecha</th><th>Peso</th><th>Vs semana anterior</th><th>Desde el inicio</th></tr></thead><tbody>${L.map((d,i)=>{const p=i?num(L[i-1].kg):null,k=num(d.kg),c=p!=null?k-p:null,t=k-num(L[0].kg);
-  return`<tr><td><b>${d.wk}</b></td><td>${fmtD(d.date||wkStart(d.wk))}</td><td>${f1(k)} kg</td><td>${c==null?'':(c>0?'+':'')+f1(c)+' kg'}</td><td>${i?(t>0?'+':'')+f1(t)+' kg':''}</td></tr>`}).reverse().join('')}</tbody>`:'<tr><td class="empty">Apunta tu peso de control arriba cada semana.</td></tr>'}
+  return`<tr><td><b>${wkN(d.wk)}</b></td><td>${fmtD(d.date||wkStart(d.wk))}</td><td>${f1(k)} kg</td><td>${c==null?'':(c>0?'+':'')+f1(c)+' kg'}</td><td>${i?(t>0?'+':'')+f1(t)+' kg':''}</td></tr>`}).reverse().join('')}</tbody>`:'<tr><td class="empty">Apunta tu peso de control arriba cada semana.</td></tr>'}
 $('#v-fotos').addEventListener('click',ev=>{const w=ev.target.closest('[data-chkwho]');if(w&&w.dataset.chkwho!==uid){switchTo(w.dataset.chkwho).then(()=>show('fotos'));scrollTo({top:0,behavior:'smooth'})}});
 $('#v-fotos').addEventListener('click',ev=>{const t=ev.target;
  const s=t.closest('[data-slot]');if(s){phSlot=s.dataset.slot;const p=(phDoc(phWk)?.ph||{})[phSlot];if(p)lbOpen(p,POSES.find(x=>x[0]===phSlot)[1]+' · '+wkLbl(phWk),phWk,phSlot);else{$('#ph-file').value='';$('#ph-file').click()}return}
@@ -2001,7 +2047,7 @@ function tpTrain(c,t,w,after){
   for(const e of d.ex){const same=byN[nrm(e.n).trim()];if(same&&!used.has(same))e.id=same;else if(used.has(e.id)||(xn[e.id]&&nrm(xn[e.id])!==nrm(e.n)))e.id=newId('x');used.add(e.id)}return d});
  const nb={id:newId('b'),n:t.n,w,days};
  if(c.blocks.every(cfgBlank)){c.blocks=[nb];if(!c.start)c.start=today()}
- else{const cw=Math.max(1,Math.floor((pd(today())-pd(c.start))/6048e5)+1);let f=1,i=0;while(i<c.blocks.length-1&&cw>=f+c.blocks[i].w){f+=c.blocks[i].w;i++}
+ else{const cw=Math.max(1,weekOf(today(),c));let f=1,i=0;while(i<c.blocks.length-1&&cw>=f+c.blocks[i].w){f+=c.blocks[i].w;i++}
   const cur=c.blocks[i],to=f+cur.w-1;
   if(after){if(cw>to)cur.w=cw-f+1;c.blocks.splice(i+1,0,nb)}
   else if(cw===f||cfgBlank(cur))c.blocks.splice(i,1,...(cw>f?[{...cur,w:cw-f}]:[]),nb);
@@ -2035,16 +2081,17 @@ let hyF='',hyP=null;
 const HYN={tr:'han entrenado hoy',st:'llevan 4 días o más sin entrenar',fa:'con fatiga',ck:'con la revisión pendiente',pg:'con un pago pendiente'};
 function hoyRow(a){const X=TEAM.by[a.id]||{},t=today(),L=Object.values(X.sessions||{}).filter(s=>s&&s.date&&s.date<=t).sort((x,y)=>x.date<y.date?-1:1),l=L[L.length-1],f={},g=[];
  const plan=X.cfg&&(X.cfg.blocks||[]).some(b=>!cfgBlank(b)),df=l?Math.round((pd(t)-pd(l.date))/864e5):null;
- if(df===0)f.tr=1;const base=l?df:plan&&X.cfg.start&&X.cfg.start<=t?Math.round((pd(t)-pd(X.cfg.start))/864e5):0;
+ if(df===0)f.tr=1;const base=l?df:plan&&X.cfg.start&&X.cfg.start<=t?Math.round((pd(t)-pd(X.cfg.start))/864e5):0,pz=X.cfg?pausedDays(l?l.date:X.cfg.start||t,t,X.cfg):0;
  const F=fatigueOf({sessions:X.sessions,days:X.days,cfg:X.cfg||{}});
- if(plan&&base>=4&&!F.dl){f.st=1;g.push(['r','😴 '+(l?`${df} días sin entrenar`:'Aún no ha entrenado')])}
- if(F.dl)g.push(['b','Semana de descarga']);else if(F.lv==='r'||F.lv==='y'){f.fa=1;g.push([F.lv,`${F.lv==='r'?'🔴':'🟡'} ${FLV[F.lv][0]} · ${F.score}`])}
+ if(F.ps)g.push(['b','⏸️ Plan en pausa'+(F.ps.back?' hasta el '+fmtD(F.ps.back):'')]);
+ if(plan&&base-pz>=4&&!F.dl&&!F.ps){f.st=1;g.push(['r','😴 '+(l?`${df} días sin entrenar`:'Aún no ha entrenado')])}
+ if(F.dl&&!F.ps)g.push(['b','Semana de descarga']);else if(F.lv==='r'||F.lv==='y'){f.fa=1;g.push([F.lv,`${F.lv==='r'?'🔴':'🟡'} ${FLV[F.lv][0]} · ${F.score}`])}
  if(l&&df<=7)for(const x of Object.values(l.ex||{}))if(x.sub)g.push(['b',`⇄ ${x.n} ${subTxt(x)}`]);
  const ci=chkInfo(X.cfg,X.photos,t);if(plan&&ci&&ci.due){f.ck=1;g.push([ci.late?'r':'y','📸 '+(ci.late?'Revisión pendiente desde el '+chkFmt(ci.cd):'Hoy le toca la revisión')])}
  {const s=acSt(a.id);if(s!=='ok')g.unshift(s==='pend'?['y','🔑 Espera que lo aceptes en Clientes']:['r','🔒 Sin acceso a la app'])}
  const p=pgRows().find(x=>x.id===a.id);if(p&&(p.st==='late'||p.st==='soon')){f.pg=1;g.push([p.st==='late'?'r':'y','💶 Pago: '+pgWhen(p.days).toLowerCase()])}
  if(!plan)g.push(['y','📋 Sin entreno puesto']);
- else{const end=addD(X.cfg.start,X.cfg.blocks.reduce((s,b)=>s+b.w,0)*7),q=Math.round((pd(end)-pd(t))/864e5);if(q<=7)g.push(['y',q<=0?'📋 Se le ha acabado el plan':`📋 Su plan acaba el ${fmtD(addD(end,-1))}`])}
+ else{const end=planStart(X.cfg.blocks.reduce((s,b)=>s+b.w,0)+1,X.cfg),q=end?Math.round((pd(end)-pd(t))/864e5):99;if(q<=7)g.push(['y',q<=0?'📋 Se le ha acabado el plan':`📋 Su plan acaba el ${fmtD(addD(end,-1))}`])}
  if(clState(a.id)<2)g.push(['b','📝 Cuestionario por revisar']);
  const u=CH.ok?chUnread(a.id):0;if(u)g.push(['b',`💬 ${u} ${u===1?'mensaje':'mensajes'} sin leer`]);
  const n=l?Object.values(l.ex||{}).reduce((s,e)=>s+(e.sets||[]).filter(x=>num(x.r)>0).length,0):0;
@@ -2092,8 +2139,9 @@ const habOn=(id,d)=>!!(S.days[d]&&S.days[d].hab&&S.days[d].hab[id]);
 /* días seguidos hasta hoy; si hoy falta por marcar, cuenta hasta ayer */
 function streak(f){let d=today(),n=0;if(!f(d))d=addD(d,-1);while(n<1000&&f(d)){n++;d=addD(d,-1)}return n}
 /* semanas seguidas con todos los entrenos del plan; la actual solo suma si ya está completa */
-function wkStreak(){if(!S.cfg)return 0;const by={};for(const s of sessList()){const w=weekOf(s.date);(by[w]=by[w]||new Set()).add(s.date+s.day)}
- const ok=w=>{const n=blockFor(addD(S.cfg.start,(w-1)*7)).days.length;return n>0&&(by[w]||new Set()).size>=Math.min(7,n)};let w=weekOf(today()),n=0;if(!ok(w))w--;while(w>0&&ok(w)){n++;w--}return n}
+function wkStreak(){if(!S.cfg)return 0;const by={};for(const s of sessList()){const w=calWk(s.date);(by[w]=by[w]||new Set()).add(s.date+s.day)}
+ const ok=w=>{const n=wkPlan(w,blockFor(wkStart(w)).days.length);return n>0&&(by[w]||new Set()).size>=Math.min(7,n)};let w=calWk(today()),n=0;if(!ok(w)&&!wkPaused(w))w--;
+ while(w>0&&(wkPaused(w)||ok(w))){if(!wkPaused(w))n++;w--}return n}// la pausa ni suma ni corta la racha
 function habDraw(){const v=$('#v-day');let el=$('#habbox');if(!v||v.hidden)return;if(!el){el=document.createElement('div');el.id='habbox';v.insertBefore(el,v.querySelector('.card'))}
  const H=habs(),d=dd.date,co=chCoach(),ws=wkStreak(),all=H.length>1?streak(x=>H.every(h=>habOn(h.id,x))):0;if(!H.length&&!co&&ws<2){el.innerHTML='';return}
  const wk=Array.from({length:7},(_,i)=>addD(d,i-6)),fire=(n,a,b)=>`🔥 ${n} ${n===1?a:b}`;
