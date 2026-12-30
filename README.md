@@ -56,3 +56,9 @@ Plan > «Pausar el plan» (la pone el coach, para sí mismo o para un cliente). 
 - Una semana con 4 días o más de pausa no cuenta: la numeración del plan, los bloques y el inicio de la preparación se retrasan solos.
 - No hay fallos de adherencia ni avisos de fatiga o de revisión en pausa, y tras 7 días o más la fatiga se compara solo con lo hecho desde la vuelta.
 - Fotos y medidas se guardan por semana de calendario (`calWk`); el número que se muestra es el del plan (`weekOf`).
+
+## Dudas del equipo
+Pestaña «Dudas»: preguntas generales con respuestas que ven todos, con buscador, temas y dudas resueltas. Al escribir una nueva, enseña las parecidas que ya existen.
+Para activarla, pega `dudas.sql` en Supabase > SQL Editor y pulsa Run (mejor después de `acceso.sql`). Hasta entonces la pestaña no aparece.
+- El coach o quien preguntó marca la respuesta que resuelve la duda. El coach puede fijar y borrar cualquiera, y decidir en «Ajustes» si los clientes preguntan y responden.
+- Quien no tiene acceso a la app no puede leer ni escribir (reglas RLS). Todavía no avisa en el móvil: marca lo nuevo con un número en la pestaña.

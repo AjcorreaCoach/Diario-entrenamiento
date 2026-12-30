@@ -195,6 +195,15 @@ td.n{white-space:nowrap}
 .ch-m .cim{display:block;max-width:100%;width:240px;border-radius:12px;margin:2px 0 4px;background:#0003;cursor:pointer;object-fit:cover}.ch-m audio{display:block;width:min(250px,66vw);height:44px;margin:4px 0}
 .ch-f .cx{background:none;color:var(--ord)}.ch-f .cx svg{width:24px;height:24px}.ch-f [hidden]{display:none}.ch-rec{flex:1;display:flex;align-items:center;gap:10px;min-height:44px;font:600 16px Outfit,sans-serif}.ch-rec i{width:11px;height:11px;border-radius:50%;background:#ef4444;animation:crec 1.2s infinite}.ch-f .ch-rec button{width:auto;border-radius:10px;padding:0 12px;background:none;color:inherit;font:600 15px Outfit,sans-serif;margin-inline-start:auto}@keyframes crec{50%{opacity:.25}}
 .ch-all{margin:4px 12px 10px;align-self:stretch}
+.cm-s{width:100%}.cm-r{display:block;width:100%;text-align:start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;color:var(--ink);font:inherit;cursor:pointer}.cm-r.new{border-color:var(--ord)}
+.cm-r h3{font-size:18px;line-height:1.25;margin:6px 0 4px;overflow-wrap:anywhere}.cm-r p{margin:0 0 8px;color:var(--mut);font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.cm-t{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--mut)}.cm-t span{font:600 12px Outfit,sans-serif;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--ink)}.cm-t span.k{background:#a78bfa;border-color:transparent;color:#170b30}
+.cm-t span.ok{background:color-mix(in srgb,var(--up) 16%,transparent);border-color:transparent;color:var(--up)}.cm-ok{font:600 14px Outfit,sans-serif;color:var(--up);margin-bottom:10px}.cm-p.sol{border-color:var(--up);box-shadow:inset 4px 0 0 var(--up)}
+.cm-sm{display:block;width:100%;text-align:start;border:1px solid var(--line);border-radius:12px;background:var(--field);color:var(--ink);font:500 15px/1.35 Inter,sans-serif;padding:11px 14px;margin-bottom:8px;min-height:44px;cursor:pointer}.cm-sm span{display:block;font:600 12px Outfit,sans-serif;color:var(--up)}
+.cm-m{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut)}.cm-m b{color:var(--ink);font-weight:600}
+.cm-p{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}.cm-p.co{border-color:#a78bfa;box-shadow:inset 4px 0 0 #a78bfa}.cm-p h2{font-size:24px;line-height:1.2;margin:10px 0;overflow-wrap:anywhere}
+.cm-w{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--mut)}.cm-w i{flex:none;width:38px;height:38px;border-radius:50%;background:#a78bfa33;color:var(--ord);display:grid;place-items:center;font:700 15px Outfit,sans-serif}.cm-w b{display:block;color:var(--ink);font:600 15px Outfit,sans-serif}.cm-w b span{font:600 11px Outfit,sans-serif;background:#a78bfa;color:#170b30;border-radius:999px;padding:2px 8px;margin-inline-start:6px}
+.cm-x{white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 6px}.cm-a{display:flex;flex-wrap:wrap;gap:2px 18px;align-items:center}.cm-a .lk{color:var(--mut)}.cm-a .cm-l[aria-pressed=true]{color:var(--ord)}
 /* cuestionario inicial y clientes */
 .inv{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}.inv h3{margin:0 0 2px;font-size:18px}.inv .sub{margin-bottom:10px}
 .ink{position:fixed;inset:0;z-index:7;color-scheme:dark;color:var(--ink);background:radial-gradient(110% 55% at 100% 0%,#3a2270 0%,#1a1230 45%,#0b0b0c 85%) #0b0b0c;display:flex;flex-direction:column;--line:#ffffff24;--field:#ffffff0f;--card:#ffffff0d;--mut:#b9bac0}
@@ -249,6 +258,7 @@ nav button .nb{display:inline-block;margin-inline-start:6px;min-width:20px;borde
    <button role="tab" data-t="hoy" id="nav-hoy" aria-selected="false" hidden>Hoy</button>
    <button role="tab" data-t="log" aria-selected="true">Registrar</button>
    <button role="tab" data-t="clientes" id="nav-cl" aria-selected="false" hidden>Clientes<span class="nb" id="cl-nb" hidden></span></button>
+   <button role="tab" data-t="com" id="nav-com" aria-selected="false" hidden>Dudas<span class="nb" id="com-nb" hidden></span></button>
    <button role="tab" data-t="pagos" id="t-pagos" aria-selected="false" hidden>Pagos</button>
    <button role="tab" data-t="day" aria-selected="false">Dieta y salud</button>
    <button role="tab" data-t="prog" aria-selected="false">Progreso</button>
@@ -389,6 +399,7 @@ nav button .nb{display:inline-block;margin-inline-start:6px;min-width:20px;borde
   <div class="tot" id="p-save"></div>
  </section>
  <section id="v-pagos" hidden></section>
+ <section id="v-com" hidden></section>
 </main>
 </div>
 <div class="lb" id="lb" hidden role="dialog" aria-label="Foto"><button id="lb-x" aria-label="Cerrar">✕</button><figure><img alt=""><figcaption></figcaption><div class="row" id="lb-act"></div></figure></div>
@@ -1700,11 +1711,11 @@ function renderHeader(){draftPill();
 }
 
 /* ---------- navegación ---------- */
-let tab='log';const TABS=['hoy','log','clientes','pagos','day','prog','fotos','weeks','hist','plan'];
+let tab='log';const TABS=['hoy','log','clientes','com','pagos','day','prog','fotos','weeks','hist','plan'];
 function show(t){if(tab==='plan'&&t!=='plan'&&dirty){ask('Tienes cambios del plan sin guardar. ¿Salir y descartarlos?',()=>{dirty=false;ed=null;show(t)},'Descartar');return}
  tab=t;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));for(const v of TABS)$('#v-'+v).hidden=v!==t;
  try{window.history.replaceState(null,'','#'+t)}catch(e){}PG.ed=null;PG.edT=false;renderTab()}
-function renderTab(){if(tab==='hoy')renderHoy();else if(tab==='log')renderLog();else if(tab==='clientes')renderClientes();else if(tab==='day')renderDay();else if(tab==='prog'){renderProg();renderHealth()}else if(tab==='fotos')renderFotos();else if(tab==='weeks')renderWeeks();else if(tab==='hist')renderHist();else if(tab==='pagos'){if(!PG.ed&&!PG.edT)renderPagos()}else renderPlan()}
+function renderTab(){if(tab==='hoy')renderHoy();else if(tab==='log')renderLog();else if(tab==='clientes')renderClientes();else if(tab==='com')renderCom();else if(tab==='day')renderDay();else if(tab==='prog'){renderProg();renderHealth()}else if(tab==='fotos')renderFotos();else if(tab==='weeks')renderWeeks();else if(tab==='hist')renderHist();else if(tab==='pagos'){if(!PG.ed&&!PG.edT)renderPagos()}else renderPlan()}
 document.querySelector('nav').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b)show(b.dataset.t)});
 function refresh(){HC={};EX=exIndex();renderHeader();if(tab==='log')renderLog();else if(tab==='plan'){if(!dirty){ed=null;renderPlan()}else psDraw()}else renderTab()}
 const ro=new ResizeObserver(()=>{if(tab==='prog'&&S.cfg){drawEx();renderProg();renderHealth()}});ro.observe($('#v-prog'));
@@ -1859,7 +1870,7 @@ async function start2(user){
  const last=localStorage.getItem(LS+'_who');await switchTo(profile.role==='coach'&&last&&athletes.some(a=>a.id===last)&&!location.search.includes('reloj')?last:user.id);
  await inkStart();
  if(ACC!=='ok'){accDraw();chSeenLoad();chLoad().then(()=>{chSub();accHello()});return}
- await watchImport();
+ cmLoad();await watchImport();
  setTimeout(fatAlert,1200);setTimeout(chkAlert,1500);acLoad();pgLoad().then(()=>setTimeout(pgAlert,1800));
  chSeenLoad();chLoad().then(()=>{chSub();const q=new URLSearchParams(location.search);if(q.has('chat')){window.history.replaceState(null,'',location.pathname);if(CH.ok)chOpenTo(q.get('chat'))}setTimeout(pgClient,1700);if(chPushState()==='on')chPushOn(true)});
 }
@@ -2228,6 +2239,85 @@ $('#ch-in').addEventListener('input',attBar);
 $('#ch-b').addEventListener('click',ev=>{const i=ev.target.closest('img[data-cp]');if(i){ev.stopImmediatePropagation();const lb=$('#lb'),g=lb.querySelector('img');delete g.dataset.p;g.src=i.src;lb.querySelector('figcaption').textContent='';$('#lb-act').innerHTML='';lb.hidden=false}else if(ev.target.closest('audio'))ev.stopImmediatePropagation()},true);
 for(const e of['pause','ended'])$('#ch-b').addEventListener(e,()=>{if(CH.late){CH.late=false;setTimeout(()=>{if(CH.open&&!attPlaying())chRender()},300)}},true);
 
+/* ---------- dudas del equipo (dudas.sql) ----------
+   Preguntas y respuestas en forum_posts, «me sirve» en forum_likes y los ajustes del coach en forum_cfg.
+   Sin el SQL ejecutado, CM.ok es false y la pestaña no aparece. Lo ya leído se guarda en cada dispositivo. */
+const CMC=[['entreno','Entreno'],['dieta','Nutrición'],['sup','Suplementos'],['descanso','Descanso'],['app','La app'],['otros','Otras']];
+let CM={ok:null,ts:[],rs:[],rsOf:null,id:null,cat:'',q:'',my:new Set(),st:'',open:true,reply:true,d:{},seen:null,rt:null,busy:false};
+const cmKey=()=>LS+'_com_'+me.id,cmCat=c=>(CMC.find(x=>x[0]===c)||[,''])[1],cmGet=id=>CM.ts.find(t=>t.id===id)||CM.rs.find(t=>t.id===id);
+const cmWhen=t=>{const d=chDay(t);return d==='Hoy'?'hoy, '+chTime(t):d==='Ayer'?'ayer, '+chTime(t):fmtD(ds(new Date(t)))};
+const cmN=(n,a,b)=>n+' '+(n===1?a:b);
+const cmPlain=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+/* la primera vez en este dispositivo solo cuenta como nuevo lo de la última semana */
+function cmSeen(){if(!CM.seen){try{CM.seen=JSON.parse(localStorage.getItem(cmKey()))}catch(e){}if(!CM.seen||!CM.seen.t){CM.seen={from:new Date(Date.now()-6048e5).toISOString(),t:{}};cmSeenSave()}}return CM.seen}
+function cmSeenSave(){try{localStorage.setItem(cmKey(),JSON.stringify(CM.seen))}catch(e){}}
+const cmNew=t=>{const s=cmSeen();return t.last_by!==me.id&&Date.parse(t.last_at)>Date.parse(s.t[t.id]||s.from)};
+function cmMark(t){const s=cmSeen();if(s.t[t.id]===t.last_at)return;s.t[t.id]=t.last_at;const live=new Set(CM.ts.map(x=>String(x.id)));for(const k in s.t)if(!live.has(k))delete s.t[k];cmSeenSave();cmBadge()}
+function cmBadge(){$('#nav-com').hidden=!CM.ok;const n=CM.ok?CM.ts.filter(cmNew).length:0,b=$('#com-nb');b.hidden=!n;b.textContent=n}
+async function cmLoad(){if(!sb||!me||ACC!=='ok')return;
+ const[a,b,c]=await Promise.all([sb.from('forum_posts').select('*').is('parent_id',null).order('pinned',{ascending:false}).order('last_at',{ascending:false}).limit(500),sb.from('forum_likes').select('post_id').limit(1000),sb.from('forum_cfg').select('open,reply').maybeSingle()]);
+ if(a.error){if(['PGRST205','42P01'].includes(a.error.code)){CM.ok=false;cmBadge();if(tab==='com')show('log')}else if(tab==='com'&&!CM.ok)$('#v-com').innerHTML='<div class="card"><h2>Dudas del equipo</h2><p class="sub">No se ha podido cargar. Comprueba tu conexión y vuelve a entrar.</p></div>';return}
+ CM.ok=true;CM.ts=a.data||[];if(!b.error)CM.my=new Set((b.data||[]).map(x=>x.post_id));if(!c.error&&c.data){CM.open=c.data.open;CM.reply=c.data.reply}
+ cmSub();cmBadge();if(CM.id){if(!CM.ts.some(t=>t.id===CM.id)){CM.id=null;if(tab==='com')toast('Esa duda ya no está')}else await cmReplies()}
+ if(tab==='com')renderCom()}
+async function cmReplies(){const id=CM.id;const{data,error}=await sb.from('forum_posts').select('*').eq('parent_id',id).order('id').limit(1000);if(error||CM.id!==id)return;CM.rs=data||[];CM.rsOf=id}
+function cmSub(){if(CM.rt)return;CM.rt=sb.channel('com-'+me.id).on('postgres_changes',{event:'*',schema:'public',table:'forum_posts'},()=>{clearTimeout(CM.h);CM.h=setTimeout(cmLoad,600)}).subscribe()}
+const cmCan=()=>isCoach()||CM.open;
+/* palabras con contenido, sin plurales, para encontrar preguntas parecidas aunque se escriban de otra forma */
+const CMW=new Set('que como cual cuando cuanto cuanta donde para por con sin los las una unos unas del hay ser son esta este esto mas muy pero tengo puedo puede debo hacer hago antes despues mejor bien algo cada dia dias mis sus'.split(' '));
+const cmWords=s=>[...new Set((cmPlain(s).match(/[a-z0-9]{3,}/g)||[]).map(w=>w.length>4?w.replace(/(es|s)$/,''):w).filter(w=>!CMW.has(w)))];
+function cmLike2(txt){const w=cmWords(txt);if(!w.length)return[];return CM.ts.map(t=>{const x=cmWords(t.title),b=cmWords(t.body);return{t,n:w.reduce((a,k)=>a+(x.includes(k)?2:b.includes(k)?1:0),0)}}).filter(o=>o.n>=2).sort((a,b)=>b.n-a.n||!!b.t.answer_id-!!a.t.answer_id).slice(0,3).map(o=>o.t)}
+const cmFind=(t,q)=>{const x=cmPlain(t.title+' '+t.body+' '+(t.author_name||''));return q.split(/\s+/).every(w=>x.includes(w))};
+const cmRow=t=>`<button class="cm-r${cmNew(t)?' new':''}" data-cm="open" data-id="${t.id}"><div class="cm-t">${cmNew(t)?'<span class="k">Nuevo</span>':''}${t.pinned?'<span>📌 Fijada</span>':''}<span>${esc(cmCat(t.cat))}</span>${t.answer_id?'<span class="ok">✓ Resuelta</span>':''}</div><h3>${esc(t.title)}</h3><p>${esc(t.body)}</p><div class="cm-m"><b>${esc(t.author_name||'Cliente')}</b><span>${esc(cmWhen(t.last_at))}</span><span>${cmN(t.replies,'respuesta','respuestas')}</span>${t.likes?`<span>${t.likes} 👍</span>`:''}${t.coach_re&&!t.answer_id?'<span>Ha respondido el coach</span>':''}</div></button>`;
+function cmRows(){const q=cmPlain(CM.q.trim()),l=CM.ts.filter(t=>(!CM.cat||t.cat===CM.cat)&&(!CM.st||!!t.answer_id===(CM.st==='ok'))&&(!q||cmFind(t,q)));
+ return l.map(cmRow).join('')||`<p class="empty">${CM.ts.length?'No hay ninguna duda así.'+(cmCan()?' Pregúntala tú y quedará aquí para todos.':''):cmCan()?'Todavía no hay dudas. Escribe la primera.':'Todavía no hay dudas. Tu coach publicará las primeras.'}</p>`}
+function cmPost(p,top){const Q=top?p:cmGet(p.parent_id)||{},sol=!top&&Q.answer_id===p.id,can=!top&&(isCoach()||Q.author_id===me.id),mine=p.author_id===me.id,co=isCoach(),n=p.author_name||'Cliente',on=CM.my.has(p.id),B=(k,x,c='')=>`<button class="lk ${c}" data-cm="${k}" data-id="${p.id}">${x}</button>`;
+ return`<div class="cm-p${sol?' sol':p.by_coach&&!top?' co':''}">${sol?'<div class="cm-ok">✓ Respuesta que resuelve la duda</div>':''}${top?`<div class="cm-t">${p.pinned?'<span>📌 Fijada</span>':''}<span>${esc(cmCat(p.cat))}</span>${p.answer_id?'<span class="ok">✓ Resuelta</span>':'<span>Sin resolver</span>'}</div><h2>${esc(p.title)}</h2>`:''}
+ <div class="cm-w"><i>${esc(clIni(n.trim()))}</i><div><b>${esc(n)}${p.by_coach?'<span>Coach</span>':''}</b>${esc(cmWhen(p.created_at))}${p.edited_at?' · editado':''}</div></div><div class="cm-x">${esc(p.body)}</div>
+ <div class="cm-a"><button class="lk cm-l" data-cm="like" data-id="${p.id}" aria-pressed="${on}" >👍 ${on?(top?'Yo también la tengo':'Me ha servido'):top?'Yo también la tengo':'Me sirve'}${p.likes?' · '+p.likes:''}</button>${top&&co?B('pin',p.pinned?'Quitar de arriba':'Fijar arriba'):''}${can?B('sol',sol?'Ya no la resuelve':'✓ Resuelve la duda'):''}${mine?B('edit','Editar'):''}${co||(mine&&(!top||!p.replies))?B('del','Borrar'):''}</div></div>`}
+/* el cuadro de responder no se vuelve a pintar mientras se está en el mismo tema, para no cortar a quien escribe */
+function renderCom(){const el=$('#v-com');if(!CM.ok){el.innerHTML='<div class="card"><h2>Dudas del equipo</h2><p class="sub">Cargando…</p></div>';return}
+ const t=CM.id&&CM.ts.find(x=>x.id===CM.id);
+ if(t){const ready=CM.rsOf===t.id,shut=!CM.reply&&!isCoach(),k=t.id+(shut?'x':'');if(ready)cmMark(t);
+  if(el.dataset.k!==k){el.dataset.k=k;el.innerHTML=`<button class="btn s" data-cm="back">‹ Todas las dudas</button><div id="cm-top"></div><div id="cm-rs"></div>${shut?'<p class="note">Las respuestas las escribe tu coach.</p>':`<form class="card" id="cm-f"><label class="f">Tu respuesta<textarea id="cm-in" rows="3" maxlength="4000" placeholder="La verá todo el equipo"></textarea></label>${isCoach()?'<label class="ck" style="border:0;padding-bottom:0"><input type="checkbox" id="cm-sol"><span><b>Con esto queda resuelta</b><small>Tu respuesta sale la primera y la duda se marca como resuelta.</small></span></label>':''}<button class="btn" type="submit" style="margin-top:10px">Responder</button></form>`}`;const i=$('#cm-in');if(i)i.value=CM.d[t.id]||'';const c=$('#cm-sol');if(c)c.checked=!t.answer_id}
+  $('#cm-top').innerHTML=cmPost(t,true);$('#cm-rs').innerHTML=!ready?'<p class="empty">Cargando respuestas…</p>':CM.rs.length?[...CM.rs].sort((a,b)=>(b.id===t.answer_id)-(a.id===t.answer_id)||a.id-b.id).map(p=>cmPost(p)).join(''):'<p class="empty">Nadie ha respondido todavía.</p>';return}
+ if(el.dataset.k!=='l'){el.dataset.k='l';el.innerHTML=`<div class="card"><h2>Dudas del equipo</h2><p class="sub">Busca primero: puede que ya esté resuelta. Lo que escribas aquí lo lee todo el equipo; lo personal, por el chat privado.</p><input class="cm-s" id="cm-q" type="search" placeholder="Buscar una duda" aria-label="Buscar una duda"><div class="row" style="margin:10px 0 14px"><label class="f" style="flex:1">Tema<select id="cm-c"></select></label><label class="f" style="flex:1">Estado<select id="cm-st"><option value="">Todas</option><option value="ok">Resueltas</option><option value="no">Sin resolver</option></select></label></div><div id="cm-nw"></div></div><div id="cm-l"></div><div id="cm-o"></div>`;$('#cm-q').value=CM.q}
+ $('#cm-nw').innerHTML=cmCan()?'<button class="btn" data-cm="new">'+(isCoach()?'Publicar una duda':'Preguntar una duda')+'</button>':'<p class="note">Las dudas las publica tu coach. Si no encuentras la tuya, escríbele por el chat.</p>';
+ $('#cm-c').innerHTML=[['','Todos'],...CMC].map(([k,n])=>`<option value="${k}"${CM.cat===k?' selected':''}>${n}</option>`).join('');$('#cm-st').value=CM.st;
+ $('#cm-l').innerHTML=cmRows();
+ $('#cm-o').innerHTML=isCoach()?`<div class="card"><h2>Ajustes</h2><p class="sub">Solo lo ves tú.</p><label class="ck" style="border:0"><input type="checkbox" id="cm-open"${CM.open?' checked':''}><span><b>Mis clientes pueden preguntar</b><small>Si lo quitas, las dudas solo las publicas tú.</small></span></label><label class="ck" style="border:0"><input type="checkbox" id="cm-reply"${CM.reply?' checked':''}><span><b>Mis clientes pueden responder</b><small>Si lo quitas, solo respondes tú.</small></span></label></div>`:''}
+async function cmOpen(id){CM.id=id;CM.rs=[];CM.rsOf=null;renderCom();scrollTo({top:$('#v-com').getBoundingClientRect().top+scrollY-12});await cmReplies();if(CM.id===id&&tab==='com')renderCom()}
+const cmErr=(e,x)=>toast(x+': '+(e.code==='42501'?'no tienes permiso':String(e.message||e).slice(0,110)));
+/* abrir un tema o corregir uno ya escrito */
+function cmForm(p){const top=!p||!p.parent_id,D=p||CM.d.nw||{},done=()=>{if(!p)delete CM.d.nw;shClose()};
+ shOpen({t:!p?'Nueva duda':top?'Editar duda':'Editar respuesta',s:'Lo verá todo el equipo',
+  h:(top?`<label class="f">Tema<select id="cf-c">${CMC.map(([k,n])=>`<option value="${k}"${k===(D.cat||CM.cat||'entreno')?' selected':''}>${n}</option>`).join('')}</select></label><label class="f">Tu duda en una frase<input id="cf-t" maxlength="120" placeholder="Por ejemplo: ¿Qué como antes de entrenar?" value="${esc(D.title||'')}"></label><div id="cf-sim"></div>`:'')+`<label class="f">${top?'Explícala un poco más (opcional)':'Respuesta'}<textarea id="cf-b" rows="${top?4:7}" maxlength="4000">${esc(D.body||'')}</textarea></label>`+(!p&&isCoach()?`<label class="f">Tu respuesta, si ya la sabes<textarea id="cf-r" rows="5" maxlength="4000" placeholder="Si la escribes, la duda se publica ya resuelta">${esc(D.re||'')}</textarea></label>`:''),
+  f:`<button class="btn" data-sh="ok">${p?'Guardar':'Publicar'}</button>`,
+  on:async()=>{const v={body:$('#cf-b').value.trim()};if(top){v.cat=$('#cf-c').value;v.title=$('#cf-t').value.trim()}if(top&&!v.title){toast('Escribe tu duda');return}if(top&&!v.body)v.body=v.title;if(!v.body){toast('Escribe algo primero');return}
+   const re=!p&&$('#cf-r')?$('#cf-r').value.trim():'';if(CM.busy)return;CM.busy=true;try{const{data,error}=p?await sb.from('forum_posts').update(v).eq('id',p.id).select().single():await sb.from('forum_posts').insert(v).select().single();
+    if(error){cmErr(error,'No se pudo guardar');return}
+    done();if(p)Object.assign(cmGet(p.id)||{},data);else{if(re){const a=await sb.from('forum_posts').insert({parent_id:data.id,body:re}).select().single();if(a.error){CM.d[data.id]=re;cmErr(a.error,'La duda se ha publicado, pero la respuesta no')}else{const b=await sb.from('forum_posts').update({answer_id:a.data.id}).eq('id',data.id).select().single();if(!b.error)Object.assign(data,b.data)}}
+     if(!CM.ts.some(x=>x.id===data.id))CM.ts.unshift(data);CM.q='';CM.cat='';CM.st='';await cmOpen(data.id)}renderCom();if(!re||data.answer_id)toast(p?'Guardado':'Duda publicada')}catch(e){cmErr(e,'No se pudo guardar')}finally{CM.busy=false}}});if(!p)cmSim()}
+/* mientras escribe, le enseña las dudas parecidas que ya existen */
+function cmSim(){const el=$('#cf-sim');if(!el)return;const l=cmLike2($('#cf-t').value);el.innerHTML=l.length?`<p class="sub" style="margin-bottom:8px">Puede que ya esté respondida:</p>${l.map(t=>`<button type="button" class="cm-sm" data-cms="${t.id}">${t.answer_id?'<span>✓ Resuelta</span>':''}${esc(t.title)}</button>`).join('')}`:''}
+$('#sheet').addEventListener('click',ev=>{const b=ev.target.closest('[data-cms]');if(b){shClose();cmOpen(+b.dataset.cms)}});
+$('#sheet').addEventListener('input',ev=>{if(!SH||SH.t!=='Nueva duda'||!/^cf-/.test(ev.target.id))return;CM.d.nw={cat:$('#cf-c').value,title:$('#cf-t').value,body:$('#cf-b').value,re:$('#cf-r')?$('#cf-r').value:''};if(ev.target.id==='cf-t')cmSim()});
+async function cmLike(id){const p=cmGet(id);if(!p||p.lk)return;p.lk=1;const on=!CM.my.has(id),set=v=>{v?CM.my.add(id):CM.my.delete(id);const q=cmGet(id);if(q)q.likes=Math.max(0,q.likes+(v?1:-1));renderCom()};set(on);
+ try{const{error}=on?await sb.from('forum_likes').insert({post_id:id}):await sb.from('forum_likes').delete().eq('post_id',id).eq('user_id',me.id);if(error&&error.code!=='23505')throw error}catch(e){set(!on);cmErr(e,'No se pudo guardar')}finally{p.lk=0}}
+async function cmSet(p,v,ok){const{data,error}=await sb.from('forum_posts').update(v).eq('id',p.id).select().single();if(error){cmErr(error,'No se pudo cambiar');return}Object.assign(p,data);renderCom();toast(ok)}
+function cmDel(p){const top=!p.parent_id;ask(top?`¿Borrar esta duda${p.replies?` y sus ${cmN(p.replies,'respuesta','respuestas')}`:''}? No se puede recuperar.`:'¿Borrar esta respuesta? No se puede recuperar.',async()=>{const{data,error}=await sb.from('forum_posts').delete().eq('id',p.id).select('id');if(error||!data.length){cmErr(error||{message:'recarga la página, puede que ya tenga respuestas'},'No se pudo borrar');return}
+ if(top){CM.ts=CM.ts.filter(x=>x.id!==p.id);CM.id=null}else{CM.rs=CM.rs.filter(x=>x.id!==p.id);const t=cmGet(p.parent_id);if(t&&t.answer_id===p.id)t.answer_id=null;if(t)t.replies=Math.max(0,t.replies-1)}cmBadge();renderCom();toast('Borrado')},'Borrar')}
+$('#v-com').addEventListener('click',ev=>{const b=ev.target.closest('[data-cm]');if(!b)return;const k=b.dataset.cm,id=+b.dataset.id;
+ if(k==='open')cmOpen(id);else if(k==='back'){CM.id=null;renderCom();cmLoad()}else if(k==='new')cmForm();else if(k==='like')cmLike(id);
+ else{const p=cmGet(id);if(!p)return;if(k==='edit')cmForm(p);else if(k==='del')cmDel(p);else if(k==='pin')cmSet(p,{pinned:!p.pinned},p.pinned?'Ya no está fijada':'Fijada arriba para todos');else if(k==='sol'){const t=cmGet(p.parent_id);if(t)cmSet(t,{answer_id:t.answer_id===p.id?null:p.id},t.answer_id===p.id?'La duda vuelve a estar sin resolver':'Duda resuelta')}}});
+$('#v-com').addEventListener('input',ev=>{const t=ev.target;if(t.id==='cm-q'){CM.q=t.value;$('#cm-l').innerHTML=cmRows()}else if(t.id==='cm-in')CM.d[CM.id]=t.value});
+$('#v-com').addEventListener('change',async ev=>{const t=ev.target;if(t.id==='cm-c'){CM.cat=t.value;renderCom();return}if(t.id==='cm-st'){CM.st=t.value;renderCom();return}
+ if(t.id!=='cm-open'&&t.id!=='cm-reply')return;const k=t.id.slice(3),{error}=await sb.from('forum_cfg').update({[k]:t.checked}).eq('id',true);if(error)cmErr(error,'No se pudo cambiar');else{CM[k]=t.checked;toast('Guardado')}renderCom()});
+$('#v-com').addEventListener('submit',async ev=>{ev.preventDefault();const i=$('#cm-in'),c=$('#cm-sol'),sol=!!(c&&c.checked),id=CM.id,body=i.value.trim();if(!body||CM.busy)return;CM.busy=true;
+ try{const{data,error}=await sb.from('forum_posts').insert({parent_id:id,body}).select().single();if(error){cmErr(error,'No se pudo enviar');return}
+  delete CM.d[id];const t=cmGet(id);if(t){t.replies++;t.last_at=data.last_at;t.last_by=me.id;if(data.by_coach)t.coach_re=true;if(sol){const u=await sb.from('forum_posts').update({answer_id:data.id}).eq('id',id).select().single();if(!u.error)Object.assign(t,u.data);if(c)c.checked=false}}
+  if(CM.id===id){i.value='';if(!CM.rs.some(x=>x.id===data.id))CM.rs.push(data);renderCom()}toast('Respuesta publicada')}catch(e){cmErr(e,'No se pudo enviar')}finally{CM.busy=false}});
+
 /* ---------- pagos de clientes (solo coach) ----------
    Se guardan en los docs del propio coach (col "pagos"), que los atletas no pueden leer.
    pagos/tarifas: {items:[{id,n,months,price}],ahead} · pagos/<id de atleta o m…>: {n,tar,price,due,day,hist:[{d,due,amt,tar}],rem} */
@@ -2577,7 +2667,7 @@ const H0=location.hash.slice(1);
  const{data}=await sb.auth.getSession();
  if(data.session&&authMode!=='new')start(data.session.user);else if(authMode==='new'&&!data.session){authMode='reset';renderAuth('El enlace ha caducado o ya se usó. Escribe tu email y te mandamos otro.')}else if(authMode==='new')renderAuth();else if(!data.session&&authMode!=='reset')renderAuth();
  addEventListener('online',()=>{flushQ();pull()});
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me){pull();chLoad();pgLoad();acLoad()}});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me){pull();chLoad();cmLoad();pgLoad();acLoad()}});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me){pull();chLoad();if(isCoach())loadAthletes().then(loadIntakes)}});
  setInterval(()=>{if(document.visibilityState==='visible'&&me&&!typing())pull()},90000);
  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
