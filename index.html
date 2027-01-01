@@ -1212,7 +1212,15 @@ function swapCard(type){const meals=nutri(dayDraft&&dayDraft.date).meals[type]||
 let dd={date:today()};let dayDraft=null;let calcTxt='';
 function calcOut(){const ls=calcTxt.split('\n').map(x=>x.trim()).filter(Boolean);if(!ls.length)return '';const m=macros(ls);return macChips(m)+(m.miss.length?`<div class="mwarn">No reconozco: ${esc(m.miss.join(', '))}. Añádelos en Plan → Alimentos.</div>`:'')}
 const sessOn=date=>sessList().filter(s=>s.date===date);
-function suggestType(date){const ss=sessOn(date);if(!ss.length)return pauseOn(date)?'rest':date<=today()&&date<today()?'rest':(nutri(date).map[nextDayFor(date)]||'rest');return nutri(date).map[ss[0].day]||'high'}
+/* sesión prevista en una fecha futura: sigue el orden del plan por los días de la semana en los que entrena (los últimos registrados y, si faltan, de lunes en adelante). null = descanso */
+function futDay(date){const t=today(),dow=new Set();let b=blockFor(t);
+ const hab=n=>{dow.clear();for(const s of sessList().filter(s=>s.date<=t&&s.date>addD(t,-15)).reverse())if(dow.size<n)dow.add(pd(s.date).getDay());for(const d of[1,2,3,4,5,6,0])if(dow.size<n)dow.add(d)};
+ hab(b.days.length);let i=Math.max(0,b.days.findIndex(d=>d.id===nextDayFor(addD(t,1))));
+ for(let d=t;d<=date;d=addD(d,1)){const x=blockFor(d);if(x!==b){b=x;i=0;hab(b.days.length)}
+  const go=b.days.length&&!pauseOn(d)&&dow.has(pd(d).getDay())&&!(d===t&&sessOn(t).length);
+  if(d===date)return go?b.days[i%b.days.length].id:null;if(go)i++}
+ return null}
+function suggestType(date){const ss=sessOn(date);if(!ss.length&&date>today()){const id=futDay(date);return id?nutri(date).map[id]||'high':'rest'}if(!ss.length)return pauseOn(date)?'rest':date<=today()&&date<today()?'rest':(nutri(date).map[nextDayFor(date)]||'rest');return nutri(date).map[ss[0].day]||'high'}
 const nextDayFor=date=>daySeq(blockFor(date),sessList().filter(s=>s.date<date)).next;
 function protFor(date,type){const dow=DOW[pd(date).getDay()];const ss=sessOn(date);const arms=ss.some(s=>Object.keys(s.ex||{}).some(id=>['Bíceps','Tríceps'].includes(s.ex[id].m)));const train=type!=='rest';
  return prot().items.filter(([n,d,w])=>{w=(w||'todos').toLowerCase().replace(/é/g,'e');if(w==='todos')return true;if(w==='entreno')return train;if(w==='brazos')return arms||(train&&!ss.length);if(TYPES[w])return w===type;return w.split(/[ ,]+/).includes(dow)})}
@@ -1225,6 +1233,8 @@ function dayModel(date,type){
 }
 function loadDay(){
  const ex=S.days[dd.date];dayDraft=ex?clone(ex):{date:dd.date,type:suggestType(dd.date),done:[]};if(!dayDraft.type)dayDraft.type=suggestType(dd.date);
+ /* si cambia el tipo de la sesión en Plan, el día guardado lo sigue, salvo que se eligiera a mano o ya tenga comidas marcadas en el pasado */
+ if(ex&&!ex.tm&&ex.type!=='rest'&&(dd.date>=today()||!(ex.done||[]).some(x=>x.startsWith('meal:')))){const t=suggestType(dd.date);if(t!=='rest')dayDraft.type=t}
  if(!dayDraft.done)dayDraft.done=[];if(!dayDraft.g)dayDraft.g={};if(!dayDraft.ta)dayDraft.ta={};if(!dayDraft.med)dayDraft.med={};if(!dayDraft.ins)dayDraft.ins=[];
  if(dayDraft.bw==null&&S.body[dd.date])dayDraft.bw=S.body[dd.date].kg;
 }
@@ -1280,7 +1290,7 @@ function renderLabs(){
  $('#lab-tb').innerHTML=ls.length&&keys.length?`<thead><tr><th>Marcador</th>${ls.map(l=>`<th>${fmtD(l.date)}</th>`).join('')}</tr></thead><tbody>${keys.map(([k,n,u,lo,hi])=>`<tr><td>${n} <small style="color:var(--mut)">${u}${lo!=null||hi!=null?' · ref '+(lo!=null&&hi!=null?f2(lo)+'-'+f2(hi):lo!=null?'>'+f2(lo):'<'+f2(hi)):''}</small></td>${ls.map(l=>{const v=num(l.v[k]);const o=outR(k,v);return `<td${o?' style="color:var(--down);font-weight:700"':''}>${v!=null?f2(v)+(o>0?' ↑':o<0?' ↓':''):'—'}</td>`}).join('')}</tr>`).join('')}</tbody>`:'<tr><td class="empty">Sin analíticas todavía. Añade la próxima para seguir hematocrito, lípidos, hígado y tiroides.</td></tr>';
 }
 $('#v-day').addEventListener('click',async ev=>{
- const t=ev.target.closest('[data-type]');if(t){dayDraft._t=1;dayDraft.type=t.dataset.type;dayDraft.done=dayDraft.done.filter(id=>!id.startsWith('meal:')&&!id.startsWith('prot:'));renderDay();return}
+ const t=ev.target.closest('[data-type]');if(t){dayDraft._t=1;dayDraft.tm=1;dayDraft.type=t.dataset.type;dayDraft.done=dayDraft.done.filter(id=>!id.startsWith('meal:')&&!id.startsWith('prot:'));renderDay();return}
  const swm=ev.target.closest('[data-swm]');if(swm){swMode=swm.dataset.swm;const c=swm.closest('.card');c.outerHTML=swapCard(dayDraft.type);return}
  const swa=ev.target.closest('[data-swalt]');if(swa){ev.preventDefault();swMode='mac';swSel=swa.dataset.swalt;const ml=(nutri(dayDraft.date).meals[dayDraft.type]||[])[+swSel];if(ml){const m=macros(ml[1]);swM={p:String(Math.round(m.p)),c:String(Math.round(m.c)),g:String(Math.round(m.g))}}const c=$('#sw-mode').closest('.card');c.outerHTML=swapCard(dayDraft.type);$('#sw-mode').closest('.card').scrollIntoView({behavior:'smooth',block:'start'});return}
  const swi=ev.target.closest('[data-swi]');if(swi){swTxt=swi.dataset.swi.split(/\s+o\s+(?=\d)/i)[0];$('#sw-in').value=swTxt;$('#sw-out').innerHTML=swapHTML(swTxt);return}
@@ -1446,24 +1456,32 @@ function renderImp(){const el=$('#nv-imp');if(!el)return;if(!nvImp){el.innerHTML
  if(nvImp.err){el.innerHTML=`<div class="note" style="margin:10px 0">${esc(nvImp.err)}</div>`;return}
  const C=nvImp.cur,N=nvImp.res;const kc=(v,t)=>sumM((v.meals[t]||[]).map(([,it])=>macros(it))).k;
  const sec=Object.keys(TYPES).map(t=>{const d=impDiff(C.meals[t]||[],N.meals[t]);const k0=kc(C,t),k1=kc(N,t);return `<div style="margin-top:10px"><b>${TYPES[t]} day</b> <span class="sub" style="margin:0">${f0(k0)} → ${f0(k1)} kcal${Math.round(k1-k0)?` (${k1>k0?'+':''}${f0(k1-k0)})`:''}</span>${d.length?d.map(([s,a,b])=>`<div style="font-size:14px;margin-top:4px"><span style="color:${s==='+'?'var(--up)':s==='-'?'var(--down)':'var(--ord)'};font-weight:700">${s==='~'?'↻':s}</span> ${esc(a)}: ${esc(b)}</div>`).join(''):'<div class="sub" style="margin:2px 0 0">Sin cambios</div>'}</div>`}).join('');
+ const impD=blockFor(today()).days.filter(d=>d.ex.length);
  const ds2=impDiff(C.sup||[],N.sup);const st=Object.keys(TYPES).filter(t=>(N.steps[t]||0)!==((C.steps||{})[t]||0));
  el.innerHTML=`<div class="card" style="margin:12px 0;border-color:var(--ord)"><h2>Cambios del PDF</h2><p class="sub">${esc(nvImp.file)}. Revisa lo que cambia respecto a ${esc(nvName(C))}. Al crear el ajuste, tu dieta actual queda guardada en el historial.</p>
  ${sec}<div style="margin-top:10px"><b>Suplementos</b>${ds2.length?ds2.map(([s,a,b])=>`<div style="font-size:14px;margin-top:4px"><span style="font-weight:700;color:${s==='+'?'var(--up)':s==='-'?'var(--down)':'var(--ord)'}">${s==='~'?'↻':s}</span> ${esc(a)}: ${esc(b)}</div>`).join(''):'<div class="sub" style="margin:2px 0 0">Sin cambios</div>'}</div>
  ${(N.obs||[]).length&&JSON.stringify(N.obs)!==JSON.stringify(C.obs||[])?`<div style="margin-top:10px"><b>Observaciones</b><div class="sub" style="margin:2px 0 0">${N.obs.length} ${N.obs.length===1?'nota':'notas'}: ${esc(N.obs.slice(0,2).join(' · '))}${N.obs.length>2?'…':''}</div></div>`:''}
  <div style="margin-top:10px"><b>Pasos</b><div class="sub" style="margin:2px 0 0">${st.length?st.map(t=>`${TYPES[t]}: ${f0((C.steps||{})[t]||0)} → ${f0(N.steps[t])}`).join(' · '):'Sin cambios'}</div></div>
+ ${impD.length?`<div style="margin-top:10px"><b>Tipo de día en cada sesión</b><p class="sub" style="margin:2px 0 6px">Comprueba qué sesiones van en High. Los días de descanso van en Rest.</p><div class="row">${impD.map(d=>`<label class="f">${esc(d.n)}<select data-im="${esc(d.id)}">${['high','low'].map(t=>`<option value="${t}"${((N.map||{})[d.id]||'high')===t?' selected':''}>${TYPES[t]}</option>`).join('')}</select></label>`).join('')}</div></div>`:''}
  <div class="row" style="margin-top:12px"><label class="f">Nombre<input id="imp-n" value="${esc(nvImp.n)}"></label><label class="f">Empieza el<input type="date" id="imp-from" value="${esc(nvImp.from)}"></label><button class="btn" id="imp-ok">Crear ajuste</button><button class="btn s" id="imp-no">Cancelar</button></div></div>`;
 }
+/* "Día alto (solo el día de piernas)" es un solo High aunque haya dos sesiones de pierna: se respeta el que ya esté elegido y, si no, va en la última que empieza por cuádriceps (o en la última de pierna). "los días de pierna" = todas */
+function legMap(days,old,all){const L=days.filter(d=>/pierna|cu[aá]driceps|femoral|gl[uú]teo|legs?\b/i.test(d.n)),hi=L.filter(d=>old[d.id]==='high');
+ const q=L.filter(d=>/^(?:.*[·:])?\s*cu[aá]driceps/i.test(d.n));
+ const one=hi.length===1&&L.every(d=>old[d.id])?hi[0]:q[q.length-1]||L[L.length-1];
+ return Object.fromEntries(days.map(d=>[d.id,(all?L.includes(d):d===one)?'high':'low']))}
 async function importPdf(file){nvImp={err:'Leyendo el PDF…'};renderImp();
  try{const items=await pdfItems(file);let r=pdfDiet(items);if(!r||!Object.values(r.meals).some(a=>a.length))r=pdfDietTxt(items);
   if(!r||!Object.values(r.meals).some(a=>a.length)){nvImp={err:'No he encontrado las comidas en este PDF (tabla LOW DAY, HIGH DAY y REST DAY, o texto con "Día alto / Día medio / Día bajo" y "1 comida:"). Puedes pegar la dieta con "Editar como texto".'};renderImp();return}
   const L=nvList();const cur=L[L.length-1].v;
   const res={obs:r.obs&&r.obs.length?r.obs:clone(cur.obs||[]),meals:{},sup:r.sup.length?keepNames(cur.sup||[],r.sup):clone(cur.sup||[]),steps:Object.assign({},cur.steps||{},r.steps),map:clone(cur.map||{})};
   for(const t of Object.keys(TYPES))res.meals[t]=r.meals[t].length?keepNames(cur.meals[t]||[],r.meals[t]):clone(cur.meals[t]||[]);
-  if(r.leg)for(const b of (S.cfg&&S.cfg.blocks)||[])for(const d of b.days||[])res.map[d.id]=/pierna|cu[aá]driceps|femoral|gl[uú]teo|legs?\b/i.test(d.n)?'high':'low';
+  if(r.leg)for(const b of (S.cfg&&S.cfg.blocks)||[])Object.assign(res.map,legMap(b.days||[],cur.map||{},r.legAll));
   const last=cur.from&&cur.from>=today()?ds(new Date(pd(cur.from).getTime()+864e5)):today();
   nvImp={cur,res,file:file.name,n:'Ajuste '+fmtD(last),from:last};renderImp();$('#nv-imp').scrollIntoView({behavior:'smooth',block:'start'})}
  catch(e){console.error(e);nvImp={err:'No he podido leer el PDF: '+String(e&&e.message||e).slice(0,120)};renderImp()}}
-$('#p-nutri').addEventListener('change',async ev=>{if(ev.target.id==='pr-pdf'){const f=ev.target.files&&ev.target.files[0];ev.target.value='';if(!f)return;try{const r=pdfProt(pdfLinesOf(await pdfItems(f)));if(!r.items.length){toast('No he encontrado productos con dosis en este PDF');return}const ta=$('#p-nutri [data-n="prot"]'),tn=$('#p-nutri [data-n="pnotes"]');ta.value=r.items.map(i=>i.join(' | ')).join('\n');if(tn&&r.notes)tn.value=r.notes+(tn.value.trim()?'\n\n'+tn.value:'');ta.scrollIntoView({behavior:'smooth',block:'center'});toast(r.items.length+' productos leídos. Revisa y pulsa Guardar')}catch(e){console.error(e);toast('No he podido leer el PDF')}return}
+$('#p-nutri').addEventListener('change',async ev=>{if(ev.target.dataset.im&&nvImp&&nvImp.res){nvImp.res.map[ev.target.dataset.im]=ev.target.value;return}
+ if(ev.target.id==='pr-pdf'){const f=ev.target.files&&ev.target.files[0];ev.target.value='';if(!f)return;try{const r=pdfProt(pdfLinesOf(await pdfItems(f)));if(!r.items.length){toast('No he encontrado productos con dosis en este PDF');return}const ta=$('#p-nutri [data-n="prot"]'),tn=$('#p-nutri [data-n="pnotes"]');ta.value=r.items.map(i=>i.join(' | ')).join('\n');if(tn&&r.notes)tn.value=r.notes+(tn.value.trim()?'\n\n'+tn.value:'');ta.scrollIntoView({behavior:'smooth',block:'center'});toast(r.items.length+' productos leídos. Revisa y pulsa Guardar')}catch(e){console.error(e);toast('No he podido leer el PDF')}return}
  if(ev.target.id==='nv-pdf'){const f=ev.target.files&&ev.target.files[0];ev.target.value='';if(f){if(nvD&&nvD.dirty){toast('Primero pulsa Guardar para no perder tus cambios');return}importPdf(f)}}});
 /* importar plan de entreno desde PDF: títulos de día (PUSH A, PULL…) y tabla ejercicio | series | notas */
 const PRE_RX=/^(\d+\s*)?(TS|BO)\b|^\d+\s*[x×]\s*(\d|fallo)/i;
@@ -1516,17 +1534,17 @@ function pdfTrainingTxt(items){const lines=pdfLinesOf(items);const S=txtSystems(
   if(/:$/.test(l))continue;const e=txtPres(l,S);if(e.n)d.ex.push(e)}
  return days.filter(x=>x.ex.length).map(x=>({n:x.n+(x.g?' · '+x.g:''),ex:x.ex.map(e=>{const o={n:e.n,nt:e.nt||''};if(e.ts){o.ts=e.ts;o.bo=e.bo;o.boN=e.boN}else if(e.s){o.s=e.s;o.r=e.r}return o})}))}
 /* dieta en texto: "Día alto (…)", "1 comida:", viñetas, "SUPLEMENTACIÓN." */
-function pdfDietTxt(items){const lines=pdfLinesOf(items);const meals={low:[],high:[],rest:[]},sup=[],obs=[];let t=null,cur=null,sec=null,leg=false;
+function pdfDietTxt(items){const lines=pdfLinesOf(items);const meals={low:[],high:[],rest:[]},sup=[],obs=[];let t=null,cur=null,sec=null,leg=false,legAll=false;
  const clean=x=>x.replace(/^[-•·–—▪●◦*]\s*/,'').replace(/^(\d+(?:[.,]\d+)?)\s*(gr|g|ml|kg|mg)\.?\s+de\s+/i,'$1 $2 ').replace(/\.$/,'').trim();
  for(const l of lines){let m=l.match(/^d[ií]a\s+(alto|medio|bajo|high|low|rest|de descanso|descanso)\b(.*)$/i);
-  if(m){const k=m[1].toLowerCase();t=/alto|high/.test(k)?'high':/medio|low/.test(k)?'low':'rest';if(t==='high'&&/pierna/i.test(m[2]))leg=true;sec='m';cur=null;continue}
+  if(m){const k=m[1].toLowerCase();t=/alto|high/.test(k)?'high':/medio|low/.test(k)?'low':'rest';if(t==='high'&&/pierna/i.test(m[2])){leg=true;legAll=/d[ií]as\s+de\s+pierna/i.test(m[2])}sec='m';cur=null;continue}
   if(/^suplementaci/i.test(l)){sec='s';cur=['Suplementación',[]];sup.push(cur);continue}
   if(/^(observaciones|notas|recomendaciones)\b/i.test(l)){sec='o';cur=['obs',obs];continue}
   if(/^cardio\b/i.test(l)){sec=null;continue}
   if(sec==='m'&&t&&(m=l.match(/^(\d+)\s*[ºª°]?\s*comida\b\s*:?(.*)$/i)||l.match(/^(desayuno|almuerzo|merienda|cena|pre ?entreno|post ?entreno|intra)\b\s*:?(.*)$/i))&&/:/.test(l)){cur=[capW(/^\d/.test(m[1])?'Comida '+m[1]:m[1]),[]];meals[t].push(cur);continue}
   const bul=/^[-•·–—▪●◦*]/.test(l);if(!cur||!sec)continue;
   if(bul)cur[1].push(clean(l));else if(cur[1].length)cur[1][cur[1].length-1]+=' '+l.replace(/\.$/,'')}
- return {meals,sup:sup.filter(s=>s[1].length),steps:{},leg,obs:obs.map(x=>x.replace(/[“”]/g,'"'))}}
+ return {meals,sup:sup.filter(s=>s[1].length),steps:{},leg,legAll,obs:obs.map(x=>x.replace(/[“”]/g,'"'))}}
 /* PDF de preparación: "Lunes y jueves:", "250 mg de X + 100 de Y", "Orales:", "A diario." */
 const DOWN={lunes:'lun',martes:'mar',miercoles:'mie',jueves:'jue',viernes:'vie',sabado:'sab',domingo:'dom'};
 function pdfProt(lines){const items=[],notes=[];let w='todos',unit='mg';
